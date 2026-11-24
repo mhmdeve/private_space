@@ -6,19 +6,19 @@ This is the persistent hand-off point. Read it before future work and update it 
 - Project: Private Space
 - Repository: https://github.com/mhmdeve/private_space
 - Current phase: 1 — Android project scaffold
-- Overall completion: Phase 1 scaffold committed; build validation pending
+- Overall completion: Phase 1 scaffold committed; first CI failure diagnosed and toolchain fix committed; rerun pending
 - Last updated: 2026-11-24
 - Branch: main
 - Last code/config commit: 43fea50d8ddcff0e3371dc75f37e1f9866e0ada9
 - Latest progress commit: pending
-- Build status: CI queued; no confirmed build result yet
+- Build status: initial CI failed due to redundant Kotlin Android plugin under AGP 9; fix committed, rerun pending
 - Tests: CI queued; no confirmed test result yet
 
 ## Phase tracker
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Product definition, feasibility, architecture, UX and roadmap | Complete |
-| 1 | Android project scaffold, CI, dependency catalog and app shell | In progress — scaffold committed, validation pending |
+| 1 | Android project scaffold, CI, dependency catalog and app shell | In progress — scaffold committed, AGP 9 plugin conflict fixed; rerun pending |
 | 2 | Managed-profile provisioning and lifecycle | Not started |
 | 3 | App discovery, add/import, launcher and Play Store routes | Not started |
 | 4 | App lock: pattern, PIN, biometric and secure storage | Not started |
@@ -38,7 +38,7 @@ This is the persistent hand-off point. Read it before future work and update it 
 - [x] Added Android app module, manifest, launch theme and initial Compose navigation shell.
 - [x] Added a minimal unit test and GitHub Actions build/test workflow.
 - [ ] Confirm CI build and test success.
-- [ ] Resolve any Gradle/AGP/Kotlin compatibility errors reported by CI.
+- [x] Resolve first Gradle/AGP/Kotlin compatibility error: AGP 9 provides built-in Kotlin, so removed redundant org.jetbrains.kotlin.android plugin from app/root plugin declarations and version catalog.\n- [ ] Confirm CI build and test success after the fix.
 - [ ] Add Gradle wrapper and validate clean checkout workflow.
 
 ## Phase 1 files
@@ -102,3 +102,11 @@ This is the persistent hand-off point. Read it before future work and update it 
 4. Continue from the first unchecked item in the active phase.
 5. Do not ask the user to repeat product requirements or repeat completed discovery.
 6. At the end, record code changes, tests, blockers and new commit SHA.
+
+### 2026-11-24 — Phase 1: CI failure diagnosis and correction
+- Changed: removed the `org.jetbrains.kotlin.android` plugin alias from `gradle/libs.versions.toml`, root plugin declarations from `build.gradle.kts`, and app plugin application from `app/build.gradle.kts`.
+- Decisions: CI log showed AGP 9.0.0 explicitly rejects the separate Kotlin Android plugin because Kotlin support is built into AGP 9. Kept the Kotlin Compose compiler plugin.
+- Validation: inspected failed GitHub Actions run #3 (run ID 45394790140). `:app:assembleDebug` failed during plugin application with the message that `org.jetbrains.kotlin.android` is no longer required on AGP 9. Unit tests were skipped as the build step failed. Fix commits: `e0e2ab4d6027b0d428a1fb775eea2d9428122679`, `86837c78fef58c6b9e51b68479fb6230d6cdb612`, `ac10ccb0858f65d5467a6921edcedcf77503c2e4`.
+- Not done: wait for the new workflow run and fix any further compile/configuration errors; no successful APK build or test run confirmed yet.
+- Next action: inspect the latest Android CI run and its job log.
+- Commit: `ac10ccb0858f65d5467a6921edcedcf77503c2e4`
