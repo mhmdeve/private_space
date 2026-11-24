@@ -259,7 +259,7 @@ private fun ColumnScope.SpaceHome(
             }
             val profileDescription = when (profileStatus) {
                 ManagedProfileState.NOT_PROVISIONED -> "Set up an Android managed profile to keep supported app data separate from your personal space."
-                ManagedProfileState.ACTIVE -> "Android reports that the managed profile is available. App discovery and installation are the next step."
+                ManagedProfileState.ACTIVE -> "Android reports that the managed profile is available. Use Manage apps to browse its Play Store and install separate app copies."
                 ManagedProfileState.PAUSED -> "The managed profile is in Android quiet mode. Apps in it cannot run or send notifications until it is resumed in system settings."
                 ManagedProfileState.PROFILE_UNAVAILABLE -> "A related profile was found, but the Private Space manager app could not be confirmed inside it."
                 ManagedProfileState.STATUS_UNKNOWN -> "Android did not allow the profile state to be checked. Open system settings to verify it."
