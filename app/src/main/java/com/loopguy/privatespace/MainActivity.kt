@@ -1,8 +1,12 @@
 package com.loopguy.privatespace
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,9 +60,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
+    private var provisioningMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { PrivateSpaceTheme { PrivateSpaceApp() } }
+        val provisioner = ManagedProfileProvisioner(this)
+        setContent {
+            PrivateSpaceTheme {
+                val launcher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.StartActivityForResult()
+                ) { result ->
+                    provisioningMessage = if (result.resultCode == Activity.RESULT_OK) {
+                        "Android accepted the request. Complete the system setup screens; this result alone does not confirm profile creation."
+                    } else {
+                        "Profile setup was cancelled or could not be completed."
+                    }
+                }
+                PrivateSpaceApp(
+                    provisioningState = provisioner.checkReadiness(),
+                    provisioningMessage = provisioningMessage,
+                    onStartProvisioning = {
+                        if (provisioner.checkReadiness() == ProvisioningState.READY) {
+                            try {
+                                launcher.launch(provisioner.createProvisioningIntent())
+                            } catch (_: ActivityNotFoundException) {
+                                provisioningMessage = "Android's managed-profile setup screen is unavailable."
+                            } catch (_: SecurityException) {
+                                provisioningMessage = "Android blocked the managed-profile setup request."
+                            }
+                        }
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -86,7 +120,11 @@ private data class SpaceApp(val name: String, val symbol: String, val tint: Colo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PrivateSpaceApp() {
+private fun PrivateSpaceApp(
+    provisioningState: ProvisioningState,
+    provisioningMessage: String?,
+    onStartProvisioning: () -> Unit
+) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val apps = listOf(SpaceApp("No apps yet", "＋", Color(0xFFEAE7FF)))
 
@@ -122,7 +160,11 @@ private fun PrivateSpaceApp() {
         ) {
             when (selectedTab) {
                 0 -> SpaceHome(apps = apps, onAdd = { selectedTab = 1 })
-                1 -> AddAppsScreen()
+                1 -> AddAppsScreen(
+                    provisioningState = provisioningState,
+                    provisioningMessage = provisioningMessage,
+                    onStartProvisioning = onStartProvisioning
+                )
                 2 -> SecurityScreen()
                 else -> SettingsScreen()
             }
@@ -177,7 +219,11 @@ private fun ColumnScope.SpaceHome(apps: List<SpaceApp>, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun AddAppsScreen() {
+private fun AddAppsScreen(
+    provisioningState: ProvisioningState,
+    provisioningMessage: String?,
+    onStartProvisioning: () -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Add apps", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Bring a separate app copy into your managed profile. Your personal app data will not be copied.")
@@ -187,6 +233,22 @@ private fun AddAppsScreen() {
                 Text("Profile setup comes first", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("Once Android finishes setting up your Private Space profile, supported apps can be added using the system's approved installation flow.")
                 Text("No apps will be installed silently.", color = Mint, style = MaterialTheme.typography.labelLarge)
+                val readinessText = when (provisioningState) {
+                    ProvisioningState.READY -> "This device reports that managed-profile setup can be started."
+                    ProvisioningState.UNSUPPORTED_DEVICE -> "This device does not advertise Android managed-user support. A separate app-data profile cannot be created here."
+                    ProvisioningState.PROVISIONING_BLOCKED -> "Android currently blocks managed-profile provisioning. An existing profile, device policy or OEM restriction may be responsible."
+                    ProvisioningState.SYSTEM_FLOW_UNAVAILABLE -> "Android's system provisioning activity could not be found."
+                }
+                Text(readinessText, style = MaterialTheme.typography.bodySmall)
+                if (provisioningMessage != null) {
+                    Text(provisioningMessage, color = Mint, style = MaterialTheme.typography.bodySmall)
+                }
+                Button(
+                    onClick = onStartProvisioning,
+                    enabled = provisioningState == ProvisioningState.READY
+                ) {
+                    Text("Set up managed profile")
+                }
             }
         }
     }

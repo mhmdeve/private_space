@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Private Space</string>
+    <string name="device_admin_description">Registers Private Space as manager of its separate work profile. No device-wide policies are requested.</string>
 </resources>
