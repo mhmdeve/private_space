@@ -8,9 +8,9 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 1 — Android project scaffold and CI stabilization
 - Last updated: 2026-11-24
-- Current build: CI run #11 failed during Kotlin compilation due to an invalid explicit import of Compose's scope-member `Modifier.weight`; Gradle daemon subsequently ran out of heap.
-- Last validated commit: 715ece25067177c710dad75a3cc59c258426db15
-- Latest change: remove invalid weight import and configure Gradle/Kotlin daemon memory; awaiting CI.
+- Current build: CI run #12 failed at Kotlin compilation because `Modifier.weight` is unresolved in MainActivity.kt.
+- Last validated commit: none; no green build yet.
+- Latest change: restore the missing layout weight import and record exact CI diagnosis.
 - No successful APK build or unit-test run has been confirmed.
 
 ## Phase tracker
@@ -37,7 +37,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - [ ] Add Gradle wrapper and validate a clean checkout.
 
 ## Toolchain decisions
-- AGP 9.5.1 (stable), Gradle 9.6.0, Kotlin Compose plugin 2.4.20.
+- AGP 9.5.1, Gradle 9.6.0, Kotlin Compose plugin 2.4.20.
 - Compose BOM 2026.09.00, compile/target SDK 37, min SDK 30.
 - JDK 17.
 - AGP 9 built-in Kotlin remains enabled; do not reapply `org.jetbrains.kotlin.android`.
@@ -55,17 +55,18 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Device/OEM/profile policy can prevent provisioning; validate on physical devices.
 - Work-profile app and Play Store availability varies.
 - No real profile provisioning, app catalog, lock or recording feature has been implemented yet.
-- CI run #11 reached Kotlin compilation. The explicit `androidx.compose.foundation.layout.weight` import incorrectly resolves an internal implementation property; `weight` is available through the RowScope/ColumnScope receiver and must not be explicitly imported.
-- The Gradle daemon also exhausted heap during the same run. Root `gradle.properties` now raises Gradle heap to 3 GiB, Kotlin daemon to 2 GiB, and limits workers to 2.
+- CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
+- CI run #12 now resolves AGP and dependencies, but Kotlin compilation fails at MainActivity.kt line 157: `Modifier.weight` unresolved. The source currently lacks the import; restore it.
 - CI runner currently installs Gradle directly; wrapper still needs to be added.
 
 ## Session log
 
 ### 2026-11-24 — Phase 1: scaffold and CI diagnosis
-- Run #8 failed dependency metadata validation and Kotlin compilation.
-- Run #9 failed because AGP 9.6.0 could not be resolved.
-- Run #11 used AGP 9.5.1 and Gradle 9.6.0 successfully, then failed compilation on the explicit `weight` import. A subsequent daemon heap exhaustion obscured the final Gradle result.
-- Latest fix removes that import and configures Gradle/Kotlin daemon memory.
+- Initial project scaffold, Compose navigation shell, version catalog, app manifest/resources, unit test and CI workflow.
+- Earlier CI found AGP 9 built-in Kotlin plugin conflict and legacy `kotlinOptions` DSL incompatibility; corrected in commits leading to `715ece25067177c710dad75a3cc59c258426db15`.
+- CI run #9 (ID 45398467688) failed because AGP 9.6.0 could not be resolved. Stable AGP 9.5.1 and Gradle 9.6.0 were selected.
+- CI run #12 (ID 45401893926) progressed through dependency resolution and Android resource tasks, then failed Kotlin compilation at `MainActivity.kt:157`: unresolved `Modifier.weight`.
+- This commit restores `androidx.compose.foundation.layout.weight` import and records the failure.
 - Not done: successful APK build, tests, lint, wrapper, profile implementation.
-- Next action: inspect the next CI run and fix any remaining compiler, dependency, test or lint issues before Phase 2.
+- Next action: inspect the next CI run. If Kotlin compiles, address any subsequent test/lint errors before Phase 2.
 - Commit: pending
