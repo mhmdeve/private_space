@@ -8,9 +8,9 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 1 — Android project scaffold and CI stabilization
 - Last updated: 2026-11-24
-- Current build: CI run #12 failed at Kotlin compilation because `Modifier.weight` is unresolved in MainActivity.kt.
+- Current build: CI run #13 failed at Kotlin compilation because `weight` was imported as a top-level extension; Compose exposes it through RowScope/ColumnScope.
 - Last validated commit: none; no green build yet.
-- Latest change: restore the missing layout weight import and record exact CI diagnosis.
+- Latest change: remove the invalid weight import; keep calls inside their Row/Column scopes.
 - No successful APK build or unit-test run has been confirmed.
 
 ## Phase tracker
@@ -56,7 +56,8 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Work-profile app and Play Store availability varies.
 - No real profile provisioning, app catalog, lock or recording feature has been implemented yet.
 - CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
-- CI run #12 now resolves AGP and dependencies, but Kotlin compilation fails at MainActivity.kt line 157: `Modifier.weight` unresolved. The source currently lacks the import; restore it.
+- CI run #12 resolved AGP and dependencies but failed due to a missing `weight` import.
+- CI run #13 (ID 45403168773) failed after that import was added: Kotlin reports that `RowColumnParentData.weight` is internal and that the imported `weight` resolves to a Float property. Compose `weight` is a RowScope/ColumnScope member extension, so it must not be imported as a top-level extension. The two usages in SpaceHome are already inside Row and Column scopes; remove the import.
 - CI runner currently installs Gradle directly; wrapper still needs to be added.
 
 ## Session log
@@ -65,8 +66,8 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Initial project scaffold, Compose navigation shell, version catalog, app manifest/resources, unit test and CI workflow.
 - Earlier CI found AGP 9 built-in Kotlin plugin conflict and legacy `kotlinOptions` DSL incompatibility; corrected in commits leading to `715ece25067177c710dad75a3cc59c258426db15`.
 - CI run #9 (ID 45398467688) failed because AGP 9.6.0 could not be resolved. Stable AGP 9.5.1 and Gradle 9.6.0 were selected.
-- CI run #12 (ID 45401893926) progressed through dependency resolution and Android resource tasks, then failed Kotlin compilation at `MainActivity.kt:157`: unresolved `Modifier.weight`.
-- This commit restores `androidx.compose.foundation.layout.weight` import and records the failure.
+- CI run #12 (ID 45401893926) failed at `MainActivity.kt:157` because `Modifier.weight` was unresolved.
+- CI run #13 (ID 45403168773) failed at `MainActivity.kt:19` and `:158`: the attempted top-level `weight` import is invalid; the modifier is available through RowScope/ColumnScope.
+- Fix: remove `import androidx.compose.foundation.layout.weight`; retain `Modifier.weight(1f)` within the existing Row and Column content scopes.
 - Not done: successful APK build, tests, lint, wrapper, profile implementation.
-- Next action: inspect the next CI run. If Kotlin compiles, address any subsequent test/lint errors before Phase 2.
-- Commit: pending
+- Next action: verify the next CI run. If Kotlin compiles, address any subsequent test/lint errors before Phase 2.
