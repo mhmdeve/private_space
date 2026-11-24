@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
     private var provisioningMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
     private var managedApps by androidx.compose.runtime.mutableStateOf<List<ManagedAppEntry>>(emptyList())
     private var appLaunchMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
+    private var playStoreMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
 
     override fun onResume() {
         super.onResume()
@@ -95,6 +96,20 @@ class MainActivity : ComponentActivity() {
                     profileStatus = profileStatus,
                     managedApps = managedApps,
                     appLaunchMessage = appLaunchMessage,
+                    playStoreMessage = playStoreMessage,
+                    onOpenManagedPlayStore = {
+                        playStoreMessage = try {
+                            if (profileRepository.openManagedPlayStore()) {
+                                null
+                            } else {
+                                "Managed Play Store is not available in this profile. Your device or administrator may not provide it."
+                            }
+                        } catch (_: SecurityException) {
+                            "Android blocked access to the managed Play Store."
+                        } catch (_: RuntimeException) {
+                            "Unable to open the managed Play Store right now."
+                        }
+                    },
                     onLaunchApp = { app ->
                         appLaunchMessage = try {
                             profileRepository.launchApp(app)
@@ -148,6 +163,8 @@ private fun PrivateSpaceApp(
     profileStatus: ManagedProfileState,
     managedApps: List<ManagedAppEntry>,
     appLaunchMessage: String?,
+    playStoreMessage: String?,
+    onOpenManagedPlayStore: () -> Unit,
     onLaunchApp: (ManagedAppEntry) -> Unit,
     provisioningMessage: String?,
     onStartProvisioning: () -> Unit
@@ -196,6 +213,8 @@ private fun PrivateSpaceApp(
                     profileStatus = profileStatus,
                     managedApps = managedApps,
                     appLaunchMessage = appLaunchMessage,
+                    playStoreMessage = playStoreMessage,
+                    onOpenManagedPlayStore = onOpenManagedPlayStore,
                     onLaunchApp = onLaunchApp,
                     provisioningMessage = provisioningMessage,
                     onStartProvisioning = onStartProvisioning
@@ -312,6 +331,8 @@ private fun AddAppsScreen(
     profileStatus: ManagedProfileState,
     managedApps: List<ManagedAppEntry>,
     appLaunchMessage: String?,
+    playStoreMessage: String?,
+    onOpenManagedPlayStore: () -> Unit,
     onLaunchApp: (ManagedAppEntry) -> Unit,
     provisioningMessage: String?,
     onStartProvisioning: () -> Unit
@@ -332,7 +353,7 @@ private fun AddAppsScreen(
                 Text(setupTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     when (profileStatus) {
-                        ManagedProfileState.ACTIVE -> "The separate profile is available. The app catalogue and supported installation routes are still under development."
+                        ManagedProfileState.ACTIVE -> "The separate profile is available. Browse its Play Store to install apps as fresh copies, then return here to refresh the launcher."
                         ManagedProfileState.PAUSED -> "Resume the work profile from Android system settings before using apps inside it."
                         ManagedProfileState.PROFILE_UNAVAILABLE -> "Android exposed another profile, but this app could not verify its own manager installation there."
                         ManagedProfileState.STATUS_UNKNOWN -> "The app could not reliably inspect profile state. Check Android system settings."
@@ -341,6 +362,16 @@ private fun AddAppsScreen(
                 )
                 Text("No apps will be installed silently.", color = Mint, style = MaterialTheme.typography.labelLarge)
                 if (profileStatus == ManagedProfileState.ACTIVE) {
+                    Button(onClick = onOpenManagedPlayStore) {
+                        Text("Browse work Play Store")
+                    }
+                    Text(
+                        "Choose and install apps inside the managed profile. Play Store availability depends on your device and any administrator policy.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (playStoreMessage != null) {
+                        Text(playStoreMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                     Text("Installed apps in this profile", style = MaterialTheme.typography.titleSmall)
                     if (appLaunchMessage != null) {
                         Text(appLaunchMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
