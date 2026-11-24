@@ -65,6 +65,22 @@ internal class ManagedProfileRepository(context: Context) {
         launcherApps.startMainActivity(app.componentName, profile, null, null)
     }
 
+    /**
+     * Opens the Play Store activity that belongs to the managed profile.
+     * Installation remains an explicit action performed by the user in Play Store.
+     */
+    fun openManagedPlayStore(): Boolean {
+        val profile = findPrivateProfile() ?: return false
+        if (userManager.isQuietModeEnabled(profile)) return false
+
+        val storeActivity = launcherApps
+            .getActivityList("com.android.vending", profile)
+            .firstOrNull() ?: return false
+
+        launcherApps.startMainActivity(storeActivity.componentName, profile, null, null)
+        return true
+    }
+
     fun getState(): ManagedProfileState {
         return try {
             val currentUser = Process.myUserHandle()
