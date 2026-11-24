@@ -8,8 +8,8 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 2 — Managed-profile provisioning
 - Last updated: 2026-11-24
-- Current build: CI run #15 passed APK assembly, unit tests and Android lint on commit `b7d363b01e33aa388468dcc8087827669cf791c1`.
-- Last validated commit: `b7d363b01e33aa388468dcc8087827669cf791c1` (CI run #15 green).
+- Current build: CI run #16 passed APK assembly, unit tests and Android lint on commit `35325af68e9e6c3771efd974c04dc7b477e378c6`.
+- Last validated commit: `35325af68e9e6c3771efd974c04dc7b477e378c6` (CI run #16 green).
 - Latest change: make `SpaceHome` a `ColumnScope` extension so its grid can legally use `Modifier.weight`; the row spacer remains inside `RowScope`.
 - Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
 
@@ -33,7 +33,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - [x] GitHub Actions build/test workflow.
 - [x] Removed redundant Kotlin Android plugin for AGP built-in Kotlin.
 - [x] Removed obsolete `kotlinOptions` DSL under AGP built-in Kotlin.
-- [x] Green CI build, unit tests and lint (run #15).
+- [x] Green CI build, unit tests and lint (run #16).
 - [ ] Add Gradle wrapper and validate a clean checkout.
 
 ## Toolchain decisions
@@ -54,7 +54,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Known blockers
 - Device/OEM/profile policy can prevent provisioning; validate on physical devices.
 - Work-profile app and Play Store availability varies.
-- DPC receiver, provisioning preflight and explicit system provisioning launch are implemented in this change; end-to-end provisioning and lifecycle verification remain pending. App catalog, lock and recording are not implemented.
+- DPC receiver, provisioning preflight, explicit system provisioning launch and a profile lifecycle status reader are implemented; end-to-end provisioning and lifecycle verification remain pending. App catalog, lock and recording are not implemented.
 - CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
 - CI run #12 resolved AGP and dependencies but failed due to a missing `weight` import.
 - CI run #13 (ID 45403168773) failed because `androidx.compose.foundation.layout.weight` was imported as a top-level extension. The import was removed.
@@ -89,3 +89,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Replaced the placeholder constant assertion with four unit tests covering provisioning-readiness decisions.
 - Official Android DPC guidance identifies `ACTION_PROVISION_MANAGED_PROFILE` as the DPC-first work-profile route; the system creates the work profile, copies the DPC into it and assigns profile-owner status. Physical-device verification remains required.
 - Remaining Phase 2 work: observe successful provisioning from the primary profile, detect profile presence/paused/removed states, add lifecycle handling and test on Android 11+ and multiple OEMs.
+
+### 2026-11-24 — Phase 2: profile lifecycle detection
+- CI run #16 (ID 45409389621) passed on commit `35325af68e9e6c3771efd974c04dc7b477e378c6`; APK assembly, unit tests and Android lint succeeded.
+- Added a lifecycle repository using public `LauncherApps.getProfiles()`, `LauncherApps.getApplicationInfo()`, `Process.myUserHandle()` and `UserManager.isQuietModeEnabled()` APIs to inspect the app's own DPC copy in an associated profile.
+- UI refreshes profile state on activity resume and distinguishes not provisioned, active, paused, profile unavailable and unknown states. No cross-profile private app data is accessed.
+- Added five pure unit tests for profile-state mapping.
+- API reference: LauncherApps profiles and per-user application info; UserManager quiet-mode state. Profile detection must still be tested on physical devices and across OEMs.
+- Next: test provisioning and lifecycle on hardware; then implement app discovery/installation through supported profile APIs. Do not add broad package visibility permissions or attempt to copy app data.

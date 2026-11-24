@@ -60,7 +60,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
+    private val profileRepository by lazy { ManagedProfileRepository(this) }
+    private var profileStatus by androidx.compose.runtime.mutableStateOf(
+        ManagedProfileState.NOT_PROVISIONED
+    )
     private var provisioningMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    override fun onResume() {
+        super.onResume()
+        profileStatus = profileRepository.getState()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +87,7 @@ class MainActivity : ComponentActivity() {
                 }
                 PrivateSpaceApp(
                     provisioningState = provisioner.checkReadiness(),
+                    profileStatus = profileStatus,
                     provisioningMessage = provisioningMessage,
                     onStartProvisioning = {
                         if (provisioner.checkReadiness() == ProvisioningState.READY) {
@@ -122,6 +132,7 @@ private data class SpaceApp(val name: String, val symbol: String, val tint: Colo
 @Composable
 private fun PrivateSpaceApp(
     provisioningState: ProvisioningState,
+    profileStatus: ManagedProfileState,
     provisioningMessage: String?,
     onStartProvisioning: () -> Unit
 ) {
@@ -159,9 +170,14 @@ private fun PrivateSpaceApp(
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             when (selectedTab) {
-                0 -> SpaceHome(apps = apps, onAdd = { selectedTab = 1 })
+                0 -> SpaceHome(
+                    apps = apps,
+                    profileStatus = profileStatus,
+                    onAdd = { selectedTab = 1 }
+                )
                 1 -> AddAppsScreen(
                     provisioningState = provisioningState,
+                    profileStatus = profileStatus,
                     provisioningMessage = provisioningMessage,
                     onStartProvisioning = onStartProvisioning
                 )
@@ -173,7 +189,11 @@ private fun PrivateSpaceApp(
 }
 
 @Composable
-private fun ColumnScope.SpaceHome(apps: List<SpaceApp>, onAdd: () -> Unit) {
+private fun ColumnScope.SpaceHome(
+    apps: List<SpaceApp>,
+    profileStatus: ManagedProfileState,
+    onAdd: () -> Unit
+) {
     Spacer(Modifier.height(4.dp))
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFECEAFF)),
@@ -185,9 +205,25 @@ private fun ColumnScope.SpaceHome(apps: List<SpaceApp>, onAdd: () -> Unit) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(Mint))
                 Text("SETUP REQUIRED", style = MaterialTheme.typography.labelMedium, color = Mint, fontWeight = FontWeight.Bold)
             }
-            Text("A separate space for your apps.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
-            Text("Private Space will use an Android managed profile to keep supported app data separate from your personal space.", style = MaterialTheme.typography.bodyMedium, color = Ink.copy(alpha = 0.78f))
-            Button(onClick = onAdd) { Text("Get started") }
+            val profileTitle = when (profileStatus) {
+                ManagedProfileState.NOT_PROVISIONED -> "A separate space for your apps."
+                ManagedProfileState.ACTIVE -> "Your private profile is ready."
+                ManagedProfileState.PAUSED -> "Your private profile is paused."
+                ManagedProfileState.PROFILE_UNAVAILABLE -> "Your private profile is unavailable."
+                ManagedProfileState.STATUS_UNKNOWN -> "Profile status needs attention."
+            }
+            val profileDescription = when (profileStatus) {
+                ManagedProfileState.NOT_PROVISIONED -> "Set up an Android managed profile to keep supported app data separate from your personal space."
+                ManagedProfileState.ACTIVE -> "Android reports that the managed profile is available. App discovery and installation are the next step."
+                ManagedProfileState.PAUSED -> "The managed profile is in Android quiet mode. Apps in it cannot run or send notifications until it is resumed in system settings."
+                ManagedProfileState.PROFILE_UNAVAILABLE -> "A related profile was found, but the Private Space manager app could not be confirmed inside it."
+                ManagedProfileState.STATUS_UNKNOWN -> "Android did not allow the profile state to be checked. Open system settings to verify it."
+            }
+            Text(profileTitle, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
+            Text(profileDescription, style = MaterialTheme.typography.bodyMedium, color = Ink.copy(alpha = 0.78f))
+            Button(onClick = onAdd) {
+                Text(if (profileStatus == ManagedProfileState.NOT_PROVISIONED) "Get started" else "Manage apps")
+            }
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -221,6 +257,7 @@ private fun ColumnScope.SpaceHome(apps: List<SpaceApp>, onAdd: () -> Unit) {
 @Composable
 private fun AddAppsScreen(
     provisioningState: ProvisioningState,
+    profileStatus: ManagedProfileState,
     provisioningMessage: String?,
     onStartProvisioning: () -> Unit
 ) {
@@ -230,8 +267,23 @@ private fun AddAppsScreen(
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Rounded.Add, contentDescription = null, tint = Violet)
-                Text("Profile setup comes first", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Once Android finishes setting up your Private Space profile, supported apps can be added using the system's approved installation flow.")
+                val setupTitle = when (profileStatus) {
+                    ManagedProfileState.ACTIVE -> "Managed profile detected"
+                    ManagedProfileState.PAUSED -> "Managed profile is paused"
+                    ManagedProfileState.PROFILE_UNAVAILABLE -> "Profile manager unavailable"
+                    ManagedProfileState.STATUS_UNKNOWN -> "Profile status unknown"
+                    ManagedProfileState.NOT_PROVISIONED -> "Profile setup comes first"
+                }
+                Text(setupTitle, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    when (profileStatus) {
+                        ManagedProfileState.ACTIVE -> "The separate profile is available. The app catalogue and supported installation routes are still under development."
+                        ManagedProfileState.PAUSED -> "Resume the work profile from Android system settings before using apps inside it."
+                        ManagedProfileState.PROFILE_UNAVAILABLE -> "Android exposed another profile, but this app could not verify its own manager installation there."
+                        ManagedProfileState.STATUS_UNKNOWN -> "The app could not reliably inspect profile state. Check Android system settings."
+                        ManagedProfileState.NOT_PROVISIONED -> "Once Android finishes setting up your Private Space profile, supported apps can be added using the system's approved installation flow."
+                    }
+                )
                 Text("No apps will be installed silently.", color = Mint, style = MaterialTheme.typography.labelLarge)
                 val readinessText = when (provisioningState) {
                     ProvisioningState.READY -> "This device reports that managed-profile setup can be started."

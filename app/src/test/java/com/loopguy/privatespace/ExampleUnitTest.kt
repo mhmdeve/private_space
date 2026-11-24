@@ -28,3 +28,45 @@ class ProvisioningReadinessTest {
             ProvisioningReadiness.evaluate(true, true, true))
     }
 }
+
+class ManagedProfileStateResolverTest {
+    @Test
+    fun noSecondaryProfileMeansNotProvisioned() {
+        assertEquals(
+            ManagedProfileState.NOT_PROVISIONED,
+            ManagedProfileStateResolver.resolve(false, false, false)
+        )
+    }
+
+    @Test
+    fun installedDpcInAvailableProfileMeansActive() {
+        assertEquals(
+            ManagedProfileState.ACTIVE,
+            ManagedProfileStateResolver.resolve(true, true, false)
+        )
+    }
+
+    @Test
+    fun quietModeMeansPaused() {
+        assertEquals(
+            ManagedProfileState.PAUSED,
+            ManagedProfileStateResolver.resolve(true, true, true)
+        )
+    }
+
+    @Test
+    fun profileWithoutDpcIsUnavailable() {
+        assertEquals(
+            ManagedProfileState.PROFILE_UNAVAILABLE,
+            ManagedProfileStateResolver.resolve(true, false, false)
+        )
+    }
+
+    @Test
+    fun securityOrPlatformFailureIsUnknown() {
+        assertEquals(
+            ManagedProfileState.STATUS_UNKNOWN,
+            ManagedProfileStateResolver.resolve(true, false, false, lookupFailed = true)
+        )
+    }
+}

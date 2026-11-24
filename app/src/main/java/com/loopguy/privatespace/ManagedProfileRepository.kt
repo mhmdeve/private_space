@@ -1,0 +1,52 @@
+package com.loopguy.privatespace
+
+import android.content.Context
+import android.content.pm.LauncherApps
+import android.os.Process
+import android.os.UserManager
+
+/**
+ * Inspects profiles visible to this user. The app identifies its own DPC copy
+ * in a secondary profile; it never enumerates or reads other apps' private data.
+ */
+internal class ManagedProfileRepository(context: Context) {
+    private val appContext = context.applicationContext
+    private val launcherApps =
+        appContext.getSystemService(LauncherApps::class.java)
+    private val userManager =
+        appContext.getSystemService(UserManager::class.java)
+
+    fun getState(): ManagedProfileState {
+        return try {
+            val currentUser = Process.myUserHandle()
+            val profile = launcherApps.profiles.firstOrNull { it != currentUser }
+                ?: return ManagedProfileState.NOT_PROVISIONED
+
+            val quietMode = userManager.isQuietModeEnabled(profile)
+            val appInfo = launcherApps.getApplicationInfo(
+                appContext.packageName,
+                0,
+                profile
+            )
+            ManagedProfileStateResolver.resolve(
+                profileFound = true,
+                privateSpaceAppInstalled = appInfo != null,
+                quietModeEnabled = quietMode
+            )
+        } catch (_: SecurityException) {
+            ManagedProfileStateResolver.resolve(
+                profileFound = true,
+                privateSpaceAppInstalled = false,
+                quietModeEnabled = false,
+                lookupFailed = true
+            )
+        } catch (_: RuntimeException) {
+            ManagedProfileStateResolver.resolve(
+                profileFound = false,
+                privateSpaceAppInstalled = false,
+                quietModeEnabled = false,
+                lookupFailed = true
+            )
+        }
+    }
+}

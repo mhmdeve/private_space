@@ -6,7 +6,7 @@ A privacy-first Android app launcher and managed-profile companion for keeping s
 
 ## Project status
 
-**Current phase:** 2 — Managed-profile provisioning  
+**Current phase:** 2 — Managed-profile provisioning and lifecycle  
 **Overall status:** Compose app shell and CI workflow are present; CI run #15 passed APK assembly, unit tests and lint. Managed-profile provisioning is now being implemented.  
 **Progress source of truth:** [PROGRESS.md](PROGRESS.md)  
 **Requirements and acceptance criteria:** [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md)  
