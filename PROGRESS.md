@@ -97,3 +97,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Added five pure unit tests for profile-state mapping.
 - API reference: LauncherApps profiles and per-user application info; UserManager quiet-mode state. Profile detection must still be tested on physical devices and across OEMs.
 - Next: test provisioning and lifecycle on hardware; then implement app discovery/installation through supported profile APIs. Do not add broad package visibility permissions or attempt to copy app data.
+
+
+### 2026-11-24 — Phase 2: enable profile after provisioning
+- Android API review found a required DPC lifecycle step: the newly provisioned managed profile remains hidden until the profile owner calls `DevicePolicyManager.setProfileEnabled`.
+- Added the `ACTION_PROFILE_PROVISIONING_COMPLETE` receiver action and callback. The callback verifies this package is the profile owner before enabling the profile; failures are logged without exposing identifiers or data.
+- Added a package-visibility query for the managed-profile provisioning action so the preflight resolver can discover its system handler on Android 11+.
+- Hardened profile inspection for `PackageManager.NameNotFoundException`.
+- Physical-device provisioning remains mandatory before claiming the workflow works end to end.

@@ -2,6 +2,7 @@ package com.loopguy.privatespace
 
 import android.content.Context
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.os.Process
 import android.os.UserManager
 
@@ -23,11 +24,11 @@ internal class ManagedProfileRepository(context: Context) {
                 ?: return ManagedProfileState.NOT_PROVISIONED
 
             val quietMode = userManager.isQuietModeEnabled(profile)
-            val appInfo = launcherApps.getApplicationInfo(
-                appContext.packageName,
-                0,
-                profile
-            )
+            val appInfo = try {
+                launcherApps.getApplicationInfo(appContext.packageName, 0, profile)
+            } catch (_: PackageManager.NameNotFoundException) {
+                null
+            }
             ManagedProfileStateResolver.resolve(
                 profileFound = true,
                 privateSpaceAppInstalled = appInfo != null,
