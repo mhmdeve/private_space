@@ -1,5 +1,6 @@
 package com.loopguy.privatespace
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
@@ -10,12 +11,58 @@ import android.os.UserManager
  * Inspects profiles visible to this user. The app identifies its own DPC copy
  * in a secondary profile; it never enumerates or reads other apps' private data.
  */
+internal data class ManagedAppEntry(
+    val packageName: String,
+    val label: String,
+    val componentName: ComponentName
+)
+
 internal class ManagedProfileRepository(context: Context) {
     private val appContext = context.applicationContext
     private val launcherApps =
         appContext.getSystemService(LauncherApps::class.java)
     private val userManager =
         appContext.getSystemService(UserManager::class.java)
+
+    private fun findPrivateProfile() =
+        launcherApps.profiles.firstOrNull { profile ->
+            profile != Process.myUserHandle() && runCatching {
+                launcherApps.getApplicationInfo(appContext.packageName, 0, profile)
+            }.isSuccess
+        }
+
+    fun getLaunchableApps(): List<ManagedAppEntry> {
+        return try {
+            val profile = findPrivateProfile() ?: return emptyList()
+            if (userManager.isQuietModeEnabled(profile)) return emptyList()
+
+            launcherApps.getActivityList(null, profile)
+                .map { activity ->
+                    ManagedAppEntry(
+                        packageName = activity.applicationInfo.packageName,
+                        label = activity.label?.toString()
+                            ?.takeIf(String::isNotBlank)
+                            ?: activity.applicationInfo.packageName,
+                        componentName = activity.componentName
+                    )
+                }
+                .distinctBy(ManagedAppEntry::packageName)
+                .sortedBy(ManagedAppEntry::label)
+        } catch (_: SecurityException) {
+            emptyList()
+        } catch (_: RuntimeException) {
+            emptyList()
+        }
+    }
+
+    fun launchApp(app: ManagedAppEntry) {
+        val profile = findPrivateProfile()
+            ?: throw IllegalStateException("Private profile is not available")
+        if (userManager.isQuietModeEnabled(profile)) {
+            throw IllegalStateException("Private profile is paused")
+        }
+        launcherApps.startMainActivity(app.componentName, profile, null, null)
+    }
 
     fun getState(): ManagedProfileState {
         return try {

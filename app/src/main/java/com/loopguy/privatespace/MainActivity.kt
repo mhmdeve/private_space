@@ -8,6 +8,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,10 +68,13 @@ class MainActivity : ComponentActivity() {
         ManagedProfileState.NOT_PROVISIONED
     )
     private var provisioningMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
+    private var managedApps by androidx.compose.runtime.mutableStateOf<List<ManagedAppEntry>>(emptyList())
+    private var appLaunchMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
 
     override fun onResume() {
         super.onResume()
         profileStatus = profileRepository.getState()
+        managedApps = profileRepository.getLaunchableApps()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +94,16 @@ class MainActivity : ComponentActivity() {
                 PrivateSpaceApp(
                     provisioningState = provisioner.checkReadiness(),
                     profileStatus = profileStatus,
+                    managedApps = managedApps,
+                    appLaunchMessage = appLaunchMessage,
+                    onLaunchApp = { app ->
+                        appLaunchMessage = try {
+                            profileRepository.launchApp(app)
+                            null
+                        } catch (error: Exception) {
+                            error.message ?: "Unable to open this app in the private profile."
+                        }
+                    },
                     provisioningMessage = provisioningMessage,
                     onStartProvisioning = {
                         if (provisioner.checkReadiness() == ProvisioningState.READY) {
@@ -126,19 +142,18 @@ private fun PrivateSpaceTheme(content: @Composable () -> Unit) {
     )
 }
 
-private data class SpaceApp(val name: String, val symbol: String, val tint: Color)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PrivateSpaceApp(
     provisioningState: ProvisioningState,
     profileStatus: ManagedProfileState,
+    managedApps: List<ManagedAppEntry>,
+    appLaunchMessage: String?,
+    onLaunchApp: (ManagedAppEntry) -> Unit,
     provisioningMessage: String?,
     onStartProvisioning: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val apps = listOf(SpaceApp("No apps yet", "＋", Color(0xFFEAE7FF)))
-
     Scaffold(
         modifier = Modifier.fillMaxSize().background(Canvas).windowInsetsPadding(WindowInsets.safeDrawing),
         topBar = {
@@ -171,13 +186,18 @@ private fun PrivateSpaceApp(
         ) {
             when (selectedTab) {
                 0 -> SpaceHome(
-                    apps = apps,
+                    apps = managedApps,
                     profileStatus = profileStatus,
+                    appLaunchMessage = appLaunchMessage,
+                    onLaunchApp = onLaunchApp,
                     onAdd = { selectedTab = 1 }
                 )
                 1 -> AddAppsScreen(
                     provisioningState = provisioningState,
                     profileStatus = profileStatus,
+                    managedApps = managedApps,
+                    appLaunchMessage = appLaunchMessage,
+                    onLaunchApp = onLaunchApp,
                     provisioningMessage = provisioningMessage,
                     onStartProvisioning = onStartProvisioning
                 )
@@ -190,8 +210,10 @@ private fun PrivateSpaceApp(
 
 @Composable
 private fun ColumnScope.SpaceHome(
-    apps: List<SpaceApp>,
+    apps: List<ManagedAppEntry>,
     profileStatus: ManagedProfileState,
+    appLaunchMessage: String?,
+    onLaunchApp: (ManagedAppEntry) -> Unit,
     onAdd: () -> Unit
 ) {
     Spacer(Modifier.height(4.dp))
@@ -229,25 +251,51 @@ private fun ColumnScope.SpaceHome(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Your apps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
-        Text("0 apps", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${apps.size} apps", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 104.dp),
-        modifier = Modifier.fillMaxWidth().weight(1f),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        items(apps) { app ->
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+    if (appLaunchMessage != null) {
+        Text(appLaunchMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    }
+    if (apps.isEmpty()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Apps, contentDescription = null, tint = Violet)
+                Text("No launchable apps found", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Install apps into the managed profile using its approved Play Store or administrator installation route. Apps installed only in your personal profile do not appear here.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    } else {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 104.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(apps) { app ->
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
                 ) {
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(app.tint), contentAlignment = Alignment.Center) {
-                        Text(app.symbol, style = MaterialTheme.typography.headlineMedium, color = Violet)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFEAE7FF)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Apps, contentDescription = null, tint = Violet)
+                        }
+                        Text(app.label, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+                        Button(onClick = { onLaunchApp(app) }) { Text("Open") }
                     }
-                    Text(app.name, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -258,6 +306,9 @@ private fun ColumnScope.SpaceHome(
 private fun AddAppsScreen(
     provisioningState: ProvisioningState,
     profileStatus: ManagedProfileState,
+    managedApps: List<ManagedAppEntry>,
+    appLaunchMessage: String?,
+    onLaunchApp: (ManagedAppEntry) -> Unit,
     provisioningMessage: String?,
     onStartProvisioning: () -> Unit
 ) {
@@ -285,6 +336,34 @@ private fun AddAppsScreen(
                     }
                 )
                 Text("No apps will be installed silently.", color = Mint, style = MaterialTheme.typography.labelLarge)
+                if (profileStatus == ManagedProfileState.ACTIVE) {
+                    Text("Installed apps in this profile", style = MaterialTheme.typography.titleSmall)
+                    if (appLaunchMessage != null) {
+                        Text(appLaunchMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (managedApps.isEmpty()) {
+                        Text("No launchable apps are installed in the private profile yet.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().height(220.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(managedApps) { app ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(app.packageName, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Button(onClick = { onLaunchApp(app) }) { Text("Open") }
+                                }
+                            }
+                        }
+                    }
+                }
                 val readinessText = when (provisioningState) {
                     ProvisioningState.READY -> "This device reports that managed-profile setup can be started."
                     ProvisioningState.UNSUPPORTED_DEVICE -> "This device does not advertise Android managed-user support. A separate app-data profile cannot be created here."

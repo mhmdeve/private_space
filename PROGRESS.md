@@ -6,10 +6,10 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Project: Private Space
 - Repository: https://github.com/mhmdeve/private_space
 - Branch: main
-- Current phase: 2 — Managed-profile provisioning
+- Current phase: 3 — Managed-profile app discovery and launcher
 - Last updated: 2026-11-24
-- Current build: CI run #16 passed APK assembly, unit tests and Android lint on commit `35325af68e9e6c3771efd974c04dc7b477e378c6`.
-- Last validated commit: `35325af68e9e6c3771efd974c04dc7b477e378c6` (CI run #16 green).
+- Current build: CI runs #17 and #18 passed APK assembly, unit tests and Android lint; latest validated commit is `bc7e43d0555678cb857a69f9eec8571369a6f7b9`.
+- Last validated commit: `bc7e43d0555678cb857a69f9eec8571369a6f7b9` (CI run #18 green).
 - Latest change: make `SpaceHome` a `ColumnScope` extension so its grid can legally use `Modifier.weight`; the row spacer remains inside `RowScope`.
 - Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
 
@@ -18,8 +18,8 @@ Persistent hand-off point. Read this file before continuing and update it with e
 |---|---|---|
 | 0 | Product definition, feasibility, architecture, UX and roadmap | Complete |
 | 1 | Android scaffold, dependencies, CI and app shell | Complete (CI green; wrapper remains) |
-| 2 | Managed-profile provisioning and lifecycle | In progress |
-| 3 | App discovery, add/import, launcher and Play Store routes | Not started |
+| 2 | Managed-profile provisioning and lifecycle | In progress (CI green; physical-device validation pending) |
+| 3 | App discovery, add/import, launcher and Play Store routes | In progress |
 | 4 | PIN, pattern, biometric and secure storage | Not started |
 | 5 | Optional consent-based screen recording | Not started |
 | 6 | Settings, accessibility and UI polish | Not started |
@@ -33,7 +33,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - [x] GitHub Actions build/test workflow.
 - [x] Removed redundant Kotlin Android plugin for AGP built-in Kotlin.
 - [x] Removed obsolete `kotlinOptions` DSL under AGP built-in Kotlin.
-- [x] Green CI build, unit tests and lint (run #16).
+- [x] Green CI build, unit tests and lint (runs #15–#18).
 - [ ] Add Gradle wrapper and validate a clean checkout.
 
 ## Toolchain decisions
@@ -54,7 +54,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Known blockers
 - Device/OEM/profile policy can prevent provisioning; validate on physical devices.
 - Work-profile app and Play Store availability varies.
-- DPC receiver, provisioning preflight, explicit system provisioning launch and a profile lifecycle status reader are implemented; end-to-end provisioning and lifecycle verification remain pending. App catalog, lock and recording are not implemented.
+- DPC receiver, provisioning preflight, explicit system provisioning launch and a profile lifecycle status reader are implemented. Launchable-app discovery and cross-profile launch are being added; installation flow, lock and recording remain pending.
 - CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
 - CI run #12 resolved AGP and dependencies but failed due to a missing `weight` import.
 - CI run #13 (ID 45403168773) failed because `androidx.compose.foundation.layout.weight` was imported as a top-level extension. The import was removed.
@@ -105,3 +105,15 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Added a package-visibility query for the managed-profile provisioning action so the preflight resolver can discover its system handler on Android 11+.
 - Hardened profile inspection for `PackageManager.NameNotFoundException`.
 - Physical-device provisioning remains mandatory before claiming the workflow works end to end.
+
+
+### 2026-11-24 — Phase 2 CI confirmation
+- CI run #17 (ID 45410195486) passed APK assembly, unit tests and Android lint on `5564226553970e8c253beb9a5e98581e06cce697`.
+- CI run #18 (ID 45410395406) passed APK assembly, unit tests and Android lint on `bc7e43d0555678cb857a69f9eec8571369a6f7b9`.
+
+### 2026-11-24 — Phase 3: app discovery and launch implementation
+- Added profile-scoped launcher activity discovery with `LauncherApps.getActivityList`, limited to the secondary profile where this DPC package is installed.
+- Added launch through `LauncherApps.startMainActivity` for the discovered component and associated profile user.
+- Replaced the hard-coded empty app tile with a real list/grid of launchable apps and explicit launch actions.
+- The UI explains that personal-profile apps do not appear automatically and that app installation into the managed profile is not yet implemented.
+- This code must pass CI and be exercised on a physical managed-profile device; package visibility and OEM launcher behavior can differ.
