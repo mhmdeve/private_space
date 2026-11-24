@@ -8,9 +8,9 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 3 — Managed-profile app discovery and launcher
 - Last updated: 2026-11-24
-- Current build: CI runs #17 and #18 passed APK assembly, unit tests and Android lint; latest validated commit is `bc7e43d0555678cb857a69f9eec8571369a6f7b9`.
-- Last validated commit: `bc7e43d0555678cb857a69f9eec8571369a6f7b9` (CI run #18 green).
-- Latest change: make `SpaceHome` a `ColumnScope` extension so its grid can legally use `Modifier.weight`; the row spacer remains inside `RowScope`.
+- Current build: CI run #20 passed APK assembly, unit tests and Android lint on `4ea719efba5d214d6c0e6643dc7ca5738a297432`. The managed Play Store entry-point changes are newer and awaiting CI.
+- Last validated commit: `4ea719efba5d214d6c0e6643dc7ca5738a297432` (CI run #20 green).
+- Latest implementation: user-triggered managed-profile Play Store launch, package visibility declaration, and an Add apps button with unavailable-store feedback.
 - Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
 
 ## Phase tracker
@@ -33,7 +33,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - [x] GitHub Actions build/test workflow.
 - [x] Removed redundant Kotlin Android plugin for AGP built-in Kotlin.
 - [x] Removed obsolete `kotlinOptions` DSL under AGP built-in Kotlin.
-- [x] Green CI build, unit tests and lint (runs #15–#18).
+- [x] Green CI build, unit tests and lint (runs #15–#20; run #20 validated commit `4ea719e`).
 - [ ] Add Gradle wrapper and validate a clean checkout.
 
 ## Toolchain decisions
@@ -54,7 +54,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Known blockers
 - Device/OEM/profile policy can prevent provisioning; validate on physical devices.
 - Work-profile app and Play Store availability varies.
-- DPC receiver, provisioning preflight, explicit system provisioning launch and a profile lifecycle status reader are implemented. Launchable-app discovery and cross-profile launch are being added; installation flow, lock and recording remain pending.
+- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery and cross-profile app launch are implemented. Managed Play Store launch has now been added in source but is awaiting CI; PIN/pattern/biometric lock and recording remain pending.
 - CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
 - CI run #12 resolved AGP and dependencies but failed due to a missing `weight` import.
 - CI run #13 (ID 45403168773) failed because `androidx.compose.foundation.layout.weight` was imported as a top-level extension. The import was removed.
@@ -124,3 +124,12 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Profile-state inspection now verifies the DPC package in the associated profile instead of assuming the first secondary profile is the Private Space profile.
 - UI no longer offers a duplicate provisioning action when a profile already exists; status label reflects the current profile state.
 - These changes are source-reviewed; CI is the next validation gate.
+
+
+### 2026-11-24 — Phase 3: managed Play Store entry point
+- Verified CI run #20 (ID 45411369902) on commit `4ea719efba5d214d6c0e6643dc7ca5738a297432`: debug APK assembly, unit tests and Android lint all passed.
+- Added `ManagedProfileRepository.openManagedPlayStore()`: locates the managed profile, refuses to launch while quiet mode is enabled, resolves the Play Store activity inside that profile, and launches it through `LauncherApps.startMainActivity`.
+- Added the `com.android.vending` package visibility declaration and an Add apps screen button labelled “Browse work Play Store”.
+- Added user-visible feedback when Play Store is missing, blocked or unavailable. Installation remains user initiated inside Play Store; there is no silent install and no personal-profile data migration.
+- Returning to Private Space triggers the existing `onResume` refresh, so the app catalogue is re-read after the user installs an app and returns.
+- The Play Store source changes are committed separately and must pass a new CI run. Availability and installation behavior still require physical-device testing; Managed Google Play may be absent or restricted by OEM/admin policy.
