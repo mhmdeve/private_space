@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -88,9 +87,7 @@ private data class SpaceApp(val name: String, val symbol: String, val tint: Colo
 @Composable
 private fun PrivateSpaceApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val apps = listOf(
-        SpaceApp("No apps yet", "＋", Color(0xFFEAE7FF))
-    )
+    val apps = listOf(SpaceApp("No apps yet", "＋", Color(0xFFEAE7FF)))
 
     Scaffold(
         modifier = Modifier.fillMaxSize().background(Canvas).windowInsetsPadding(WindowInsets.safeDrawing),
@@ -111,30 +108,10 @@ private fun PrivateSpaceApp() {
         },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Rounded.Apps, contentDescription = null) },
-                    label = { Text("Space") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    label = { Text("Add apps") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
-                    label = { Text("Security") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                    label = { Text("Settings") }
-                )
+                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Icon(Icons.Rounded.Apps, contentDescription = null) }, label = { Text("Space") })
+                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Icon(Icons.Rounded.Add, contentDescription = null) }, label = { Text("Add apps") })
+                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Icon(Icons.Rounded.Lock, contentDescription = null) }, label = { Text("Security") })
+                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Icon(Icons.Rounded.Settings, contentDescription = null) }, label = { Text("Settings") })
             }
         }
     ) { innerPadding ->
@@ -166,11 +143,7 @@ private fun SpaceHome(apps: List<SpaceApp>, onAdd: () -> Unit) {
                 Text("SETUP REQUIRED", style = MaterialTheme.typography.labelMedium, color = Mint, fontWeight = FontWeight.Bold)
             }
             Text("A separate space for your apps.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
-            Text(
-                "Private Space will use an Android managed profile to keep supported app data separate from your personal space.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Ink.copy(alpha = 0.78f)
-            )
+            Text("Private Space will use an Android managed profile to keep supported app data separate from your personal space.", style = MaterialTheme.typography.bodyMedium, color = Ink.copy(alpha = 0.78f))
             Button(onClick = onAdd) { Text("Get started") }
         }
     }

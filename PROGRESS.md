@@ -8,9 +8,9 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 1 — Android project scaffold and CI stabilization
 - Last updated: 2026-11-24
-- Current build: CI run #9 failed during Android Gradle Plugin resolution because AGP 9.6.0 is not a stable published plugin version.
+- Current build: CI run #11 failed during Kotlin compilation due to an invalid explicit import of Compose's scope-member `Modifier.weight`; Gradle daemon subsequently ran out of heap.
 - Last validated commit: 715ece25067177c710dad75a3cc59c258426db15
-- Latest change: pin AGP to stable 9.5.1 and Gradle to 9.6.0; awaiting CI validation.
+- Latest change: remove invalid weight import and configure Gradle/Kotlin daemon memory; awaiting CI.
 - No successful APK build or unit-test run has been confirmed.
 
 ## Phase tracker
@@ -55,17 +55,17 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Device/OEM/profile policy can prevent provisioning; validate on physical devices.
 - Work-profile app and Play Store availability varies.
 - No real profile provisioning, app catalog, lock or recording feature has been implemented yet.
-- CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP line is 9.5.1; AGP 9.5 requires Gradle 9.6.0.
+- CI run #11 reached Kotlin compilation. The explicit `androidx.compose.foundation.layout.weight` import incorrectly resolves an internal implementation property; `weight` is available through the RowScope/ColumnScope receiver and must not be explicitly imported.
+- The Gradle daemon also exhausted heap during the same run. Root `gradle.properties` now raises Gradle heap to 3 GiB, Kotlin daemon to 2 GiB, and limits workers to 2.
 - CI runner currently installs Gradle directly; wrapper still needs to be added.
 
 ## Session log
 
 ### 2026-11-24 — Phase 1: scaffold and CI diagnosis
-- Changed: initial project scaffold, Compose navigation shell, version catalog, app manifest/resources, unit test and CI workflow.
-- Validation: earlier CI found AGP 9 built-in Kotlin plugin conflict, then legacy `kotlinOptions` DSL incompatibility. Both were corrected in commits leading to `715ece25067177c710dad75a3cc59c258426db15`.
-- CI run #8 (ID 45396545133) failed dependency metadata validation and Kotlin compilation due to missing layout weight import. The import and dependency/toolchain updates were made in commit `f691f28e76913917d61f76760378926796ff7449`.
-- CI run #9 (ID 45398467688) failed before compilation: Gradle could not resolve `com.android.application:9.6.0`. The 9.6 line is alpha-only; stable 9.5.1 is available and requires Gradle 9.6.0.
-- Change in latest commit: pin AGP 9.5.1 and Gradle 9.6.0; retain JDK 17 and the Compose/Kotlin versions.
+- Run #8 failed dependency metadata validation and Kotlin compilation.
+- Run #9 failed because AGP 9.6.0 could not be resolved.
+- Run #11 used AGP 9.5.1 and Gradle 9.6.0 successfully, then failed compilation on the explicit `weight` import. A subsequent daemon heap exhaustion obscured the final Gradle result.
+- Latest fix removes that import and configures Gradle/Kotlin daemon memory.
 - Not done: successful APK build, tests, lint, wrapper, profile implementation.
-- Next action: inspect the next CI run and fix any compile/dependency errors before Phase 2.
+- Next action: inspect the next CI run and fix any remaining compiler, dependency, test or lint issues before Phase 2.
 - Commit: pending
