@@ -37,6 +37,7 @@ internal class ManagedProfileRepository(context: Context) {
             if (userManager.isQuietModeEnabled(profile)) return emptyList()
 
             launcherApps.getActivityList(null, profile)
+                .filter { it.applicationInfo.packageName != appContext.packageName }
                 .map { activity ->
                     ManagedAppEntry(
                         packageName = activity.applicationInfo.packageName,
@@ -67,8 +68,13 @@ internal class ManagedProfileRepository(context: Context) {
     fun getState(): ManagedProfileState {
         return try {
             val currentUser = Process.myUserHandle()
-            val profile = launcherApps.profiles.firstOrNull { it != currentUser }
-                ?: return ManagedProfileState.NOT_PROVISIONED
+            val hasAssociatedProfile = launcherApps.profiles.any { it != currentUser }
+            val profile = findPrivateProfile()
+                ?: return if (hasAssociatedProfile) {
+                    ManagedProfileState.PROFILE_UNAVAILABLE
+                } else {
+                    ManagedProfileState.NOT_PROVISIONED
+                }
 
             val quietMode = userManager.isQuietModeEnabled(profile)
             val appInfo = try {

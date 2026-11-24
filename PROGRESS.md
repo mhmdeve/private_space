@@ -117,3 +117,10 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Replaced the hard-coded empty app tile with a real list/grid of launchable apps and explicit launch actions.
 - The UI explains that personal-profile apps do not appear automatically and that app installation into the managed profile is not yet implemented.
 - This code must pass CI and be exercised on a physical managed-profile device; package visibility and OEM launcher behavior can differ.
+
+
+### 2026-11-24 — Phase 3 implementation review
+- Removed the manager app itself from the list of launchable user apps.
+- Profile-state inspection now verifies the DPC package in the associated profile instead of assuming the first secondary profile is the Private Space profile.
+- UI no longer offers a duplicate provisioning action when a profile already exists; status label reflects the current profile state.
+- These changes are source-reviewed; CI is the next validation gate.

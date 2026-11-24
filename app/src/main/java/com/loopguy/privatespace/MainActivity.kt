@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
@@ -225,7 +224,12 @@ private fun ColumnScope.SpaceHome(
         Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(Mint))
-                Text("SETUP REQUIRED", style = MaterialTheme.typography.labelMedium, color = Mint, fontWeight = FontWeight.Bold)
+                Text(
+                    if (profileStatus == ManagedProfileState.ACTIVE) "PROFILE ACTIVE" else "PROFILE STATUS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Mint,
+                    fontWeight = FontWeight.Bold
+                )
             }
             val profileTitle = when (profileStatus) {
                 ManagedProfileState.NOT_PROVISIONED -> "A separate space for your apps."
@@ -374,11 +378,18 @@ private fun AddAppsScreen(
                 if (provisioningMessage != null) {
                     Text(provisioningMessage, color = Mint, style = MaterialTheme.typography.bodySmall)
                 }
-                Button(
-                    onClick = onStartProvisioning,
-                    enabled = provisioningState == ProvisioningState.READY
-                ) {
-                    Text("Set up managed profile")
+                if (profileStatus == ManagedProfileState.NOT_PROVISIONED) {
+                    Button(
+                        onClick = onStartProvisioning,
+                        enabled = provisioningState == ProvisioningState.READY
+                    ) {
+                        Text("Set up managed profile")
+                    }
+                } else {
+                    Text(
+                        "A profile is already present or needs attention. Check the status above before attempting setup again.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
         }
