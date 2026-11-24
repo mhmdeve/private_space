@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -130,7 +131,7 @@ private fun PrivateSpaceApp() {
 }
 
 @Composable
-private fun SpaceHome(apps: List<SpaceApp>, onAdd: () -> Unit) {
+private fun ColumnScope.SpaceHome(apps: List<SpaceApp>, onAdd: () -> Unit) {
     Spacer(Modifier.height(4.dp))
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFFECEAFF)),

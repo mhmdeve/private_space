@@ -8,9 +8,9 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 1 — Android project scaffold and CI stabilization
 - Last updated: 2026-11-24
-- Current build: CI run #13 failed at Kotlin compilation because `weight` was imported as a top-level extension; Compose exposes it through RowScope/ColumnScope.
+- Current build: CI run #14 failed at Kotlin compilation because the LazyVerticalGrid `Modifier.weight` call was outside a `ColumnScope` receiver.
 - Last validated commit: none; no green build yet.
-- Latest change: remove the invalid weight import; keep calls inside their Row/Column scopes.
+- Latest change: make `SpaceHome` a `ColumnScope` extension so its grid can legally use `Modifier.weight`; the row spacer remains inside `RowScope`.
 - No successful APK build or unit-test run has been confirmed.
 
 ## Phase tracker
@@ -57,7 +57,9 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - No real profile provisioning, app catalog, lock or recording feature has been implemented yet.
 - CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
 - CI run #12 resolved AGP and dependencies but failed due to a missing `weight` import.
-- CI run #13 (ID 45403168773) failed after that import was added: Kotlin reports that `RowColumnParentData.weight` is internal and that the imported `weight` resolves to a Float property. Compose `weight` is a RowScope/ColumnScope member extension, so it must not be imported as a top-level extension. The two usages in SpaceHome are already inside Row and Column scopes; remove the import.
+- CI run #13 (ID 45403168773) failed because `androidx.compose.foundation.layout.weight` was imported as a top-level extension. The import was removed.
+- CI run #14 (ID 45407508534) then failed at `MainActivity.kt:157`: the `LazyVerticalGrid` `Modifier.weight(1f)` call is in `SpaceHome`, which was a regular composable function and therefore did not inherit the caller's `ColumnScope`. The `Spacer(Modifier.weight(1f))` call is valid because it is inside the `Row` content lambda.
+- Correct structural fix: declare `SpaceHome` as `ColumnScope.SpaceHome`; it is called from the parent `Column` content lambda, so the grid's weight modifier now has the required scope. Do not add a top-level `weight` import.
 - CI runner currently installs Gradle directly; wrapper still needs to be added.
 
 ## Session log
@@ -67,7 +69,15 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Earlier CI found AGP 9 built-in Kotlin plugin conflict and legacy `kotlinOptions` DSL incompatibility; corrected in commits leading to `715ece25067177c710dad75a3cc59c258426db15`.
 - CI run #9 (ID 45398467688) failed because AGP 9.6.0 could not be resolved. Stable AGP 9.5.1 and Gradle 9.6.0 were selected.
 - CI run #12 (ID 45401893926) failed at `MainActivity.kt:157` because `Modifier.weight` was unresolved.
-- CI run #13 (ID 45403168773) failed at `MainActivity.kt:19` and `:158`: the attempted top-level `weight` import is invalid; the modifier is available through RowScope/ColumnScope.
-- Fix: remove `import androidx.compose.foundation.layout.weight`; retain `Modifier.weight(1f)` within the existing Row and Column content scopes.
+- CI run #13 (ID 45403168773) failed at `MainActivity.kt:19` and `:158`: the attempted top-level `weight` import is invalid.
+- CI run #14 (ID 45407508534) confirmed the remaining call at `MainActivity.kt:157` was outside a `ColumnScope`.
+- Fix in the current change: add the `ColumnScope` import and make `SpaceHome` a `ColumnScope` extension. This provides a valid scope for the grid weight modifier; the spacer remains in the Row scope.
 - Not done: successful APK build, tests, lint, wrapper, profile implementation.
 - Next action: verify the next CI run. If Kotlin compiles, address any subsequent test/lint errors before Phase 2.
+
+### Full source audit — 2026-11-24
+- Reviewed the complete repository tree and all Kotlin source, Gradle configuration, manifest/resources, test source and CI workflow.
+- Confirmed the compile failure is a scope error, not a missing dependency or missing top-level import.
+- `MainActivity.kt` contains two `weight(1f)` calls: one inside `Row` content (valid RowScope), and one on the grid inside `SpaceHome`. The latter is now given the enclosing `ColumnScope` by making `SpaceHome` a scope extension.
+- Existing unit test is only a constant-to-itself assertion and provides no meaningful application coverage; replace it with real tests as implementation introduces testable logic.
+- No workflow was triggered during the source audit. The scope correction is prepared for a reviewed commit; it must still pass CI before being considered validated.
