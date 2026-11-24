@@ -1,0 +1,249 @@
+package com.loopguy.privatespace
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { PrivateSpaceTheme { PrivateSpaceApp() } }
+    }
+}
+
+private val Ink = Color(0xFF24233A)
+private val Violet = Color(0xFF6257C8)
+private val Canvas = Color(0xFFF7F6FB)
+private val Mint = Color(0xFF167D68)
+
+@Composable
+private fun PrivateSpaceTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = Violet,
+            onPrimary = Color.White,
+            secondary = Mint,
+            background = Canvas,
+            surface = Color.White,
+            onSurface = Ink
+        ),
+        content = content
+    )
+}
+
+private data class SpaceApp(val name: String, val symbol: String, val tint: Color)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PrivateSpaceApp() {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val apps = listOf(
+        SpaceApp("No apps yet", "＋", Color(0xFFEAE7FF))
+    )
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize().background(Canvas).windowInsetsPadding(WindowInsets.safeDrawing),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Private Space", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Your apps, kept separate", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                actions = {
+                    FilledTonalIconButton(onClick = { selectedTab = 3 }) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.Rounded.Apps, contentDescription = null) },
+                    label = { Text("Space") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                    label = { Text("Add apps") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+                    label = { Text("Security") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                    label = { Text("Settings") }
+                )
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            when (selectedTab) {
+                0 -> SpaceHome(apps = apps, onAdd = { selectedTab = 1 })
+                1 -> AddAppsScreen()
+                2 -> SecurityScreen()
+                else -> SettingsScreen()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpaceHome(apps: List<SpaceApp>, onAdd: () -> Unit) {
+    Spacer(Modifier.height(4.dp))
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFECEAFF)),
+        shape = RoundedCornerShape(28.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(Mint))
+                Text("SETUP REQUIRED", style = MaterialTheme.typography.labelMedium, color = Mint, fontWeight = FontWeight.Bold)
+            }
+            Text("A separate space for your apps.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
+            Text(
+                "Private Space will use an Android managed profile to keep supported app data separate from your personal space.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Ink.copy(alpha = 0.78f)
+            )
+            Button(onClick = onAdd) { Text("Get started") }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Your apps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
+        Text("0 apps", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 104.dp),
+        modifier = Modifier.fillMaxWidth().weight(1f),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        items(apps) { app ->
+            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(app.tint), contentAlignment = Alignment.Center) {
+                        Text(app.symbol, style = MaterialTheme.typography.headlineMedium, color = Violet)
+                    }
+                    Text(app.name, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddAppsScreen() {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Add apps", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("Bring a separate app copy into your managed profile. Your personal app data will not be copied.")
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = Violet)
+                Text("Profile setup comes first", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Once Android finishes setting up your Private Space profile, supported apps can be added using the system's approved installation flow.")
+                Text("No apps will be installed silently.", color = Mint, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecurityScreen() {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Security", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Row(Modifier.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Violet, modifier = Modifier.size(30.dp))
+                Column {
+                    Text("App lock", fontWeight = FontWeight.SemiBold)
+                    Text("PIN, pattern and biometric setup will be available in a later phase.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen() {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("Profile management, recording controls, appearance and privacy settings will be added in upcoming phases.")
+        Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
+            Text(
+                "Screen recording is off and unavailable in this scaffold. When implemented, each session will require Android system consent.",
+                modifier = Modifier.padding(18.dp),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}
