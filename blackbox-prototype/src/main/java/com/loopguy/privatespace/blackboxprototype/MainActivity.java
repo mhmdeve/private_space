@@ -11,8 +11,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -25,16 +23,15 @@ import top.niunaijun.blackbox.entity.pm.InstallResult;
 
 public final class MainActivity extends Activity {
     private static final int GUEST_USER_ID = 0;
+    private static final int REQUEST_APK = 4101;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView status;
     private LinearLayout guestList;
-    private ActivityResultLauncher<String[]> apkPicker;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        apkPicker = registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::onApkSelected);
         buildScreen();
         if (BlackBoxPrototypeApplication.isRuntimeReady()) {
             status.setText("BlackBox runtime initialized. Guest user: 0.");
@@ -78,7 +75,11 @@ public final class MainActivity extends Activity {
                 status.setText("BlackBox runtime is not ready.");
                 return;
             }
-            apkPicker.launch(new String[]{"application/vnd.android.package-archive"});
+            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            picker.addCategory(Intent.CATEGORY_OPENABLE);
+            picker.setType("application/vnd.android.package-archive");
+            picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            startActivityForResult(picker, REQUEST_APK);
         });
         page.addView(importButton);
 
@@ -99,6 +100,14 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(page);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_APK && resultCode == RESULT_OK && data != null) {
+            onApkSelected(data.getData());
+        }
     }
 
     private void onApkSelected(Uri uri) {
