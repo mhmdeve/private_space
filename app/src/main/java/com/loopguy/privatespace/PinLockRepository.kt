@@ -63,8 +63,65 @@ internal class PinLockRepository(context: Context) {
     fun setBiometricEnabled(pin: String, enabled: Boolean): PinCheckResult {
         val result = verify(pin)
         if (result != PinCheckResult.Success) return result
-        val saved = preferences.edit().putBoolean(KEY_BIOMETRIC_ENABLED, enabled).commit()
-        return if (saved) PinCheckResult.Success else PinCheckResult.KeyUnavailable
+        return try {
+            if (enabled) loadOrCreateBiometricKey() else deleteBiometricKey()
+            val saved = preferences.edit().putBoolean(KEY_BIOMETRIC_ENABLED, enabled).commit()
+            if (saved) PinCheckResult.Success else PinCheckResult.KeyUnavailable
+        } catch (_: Exception) {
+            PinCheckResult.KeyUnavailable
+        }
+    }
+
+    @Synchronized
+    fun createBiometricMac(): Mac? = try {
+        val key = loadBiometricKey() ?: return null
+        Mac.getInstance("HmacSHA256").apply { init(key) }
+    } catch (_: Exception) {
+        null
+    }
+
+    fun completeBiometricAuthentication(mac: Mac): Boolean = try {
+        val challenge = ByteArray(32).also(SecureRandom()::nextBytes)
+        mac.update(challenge)
+        mac.doFinal().size == 32
+    } catch (_: Exception) {
+        false
+    }
+
+    @Synchronized
+    fun disableBiometricAfterKeyFailure() {
+        preferences.edit().putBoolean(KEY_BIOMETRIC_ENABLED, false).commit()
+        deleteBiometricKey()
+    }
+
+    private fun loadBiometricKey(): SecretKey? {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        return keyStore.getKey(BIOMETRIC_KEY_ALIAS, null) as? SecretKey
+    }
+
+    private fun loadOrCreateBiometricKey(): SecretKey {
+        loadBiometricKey()?.let { return it }
+        val generator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_HMAC_SHA256,
+            ANDROID_KEYSTORE
+        )
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                BIOMETRIC_KEY_ALIAS,
+                KeyProperties.PURPOSE_SIGN
+            )
+                .setDigests(KeyProperties.DIGEST_SHA256)
+                .setUserAuthenticationRequired(true)
+                .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+                .setInvalidatedByBiometricEnrollment(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun deleteBiometricKey() {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        if (keyStore.containsAlias(BIOMETRIC_KEY_ALIAS)) keyStore.deleteEntry(BIOMETRIC_KEY_ALIAS)
     }
 
     @Synchronized
@@ -131,6 +188,7 @@ internal class PinLockRepository(context: Context) {
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "private_space_pin_hmac_v1"
+        private const val BIOMETRIC_KEY_ALIAS = "private_space_biometric_hmac_v1"
         private const val KEY_SALT = "pin_salt"
         private const val KEY_VERIFIER = "pin_verifier"
         private const val KEY_FAILURES = "failed_attempts"
