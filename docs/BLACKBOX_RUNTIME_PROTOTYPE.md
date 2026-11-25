@@ -17,7 +17,7 @@ Run:
     bash scripts/checkout-blackbox-runtime.sh
     gradle --no-daemon :app:assembleDebug :blackbox-prototype:assembleDebug :guest-probe:assembleDebug
 
-The checkout is pinned and ignored by Git. CI fetches the same revision before configuring Gradle. It builds three separate APKs and uploads them as a GitHub Actions artifact only; no GitHub Release is published.
+The checkout is pinned and ignored by Git. The setup script copies the upstream Apache-2.0 LICENSE and README attribution into the prototype APK assets. CI fetches the same revision before configuring Gradle. It builds three separate APKs and uploads them as a GitHub Actions artifact only; no GitHub Release is published.
 
 ## Prototype behavior
 
@@ -32,7 +32,7 @@ The checkout is pinned and ignored by Git. CI fetches the same revision before c
 ## Security boundary and known limitations
 
 - The upstream Bcore manifest contains a very broad permission and component catalogue. The prototype manifest attempts to remove upstream uses-permission entries and adds back only the small set required for this bootstrap. Inspect the merged manifest and APK permissions before installing the prototype.
-- Bcore includes native JNI hooks, filesystem redirection, Binder/DEX/class-loader hooks and hidden-API compatibility code. The native build succeeding is not a security assessment.
+- Bcore includes native JNI hooks, filesystem redirection, Binder/DEX/class-loader hooks and hidden-API compatibility code. The native build succeeding is not a security assessment. Bundled native and transitive dependency licences still require individual review before public redistribution.
 - This module is isolated from the production app, but its upstream proxy components and native runtime still require attack-surface review before any public distribution.
 - Target SDK 37 is retained in both host applications; no downgrade to the upstream sample app's target SDK 28 is made.
 - The guest probe is a benign test application. Do not use personal, financial, messaging or other sensitive apps as initial test payloads.
