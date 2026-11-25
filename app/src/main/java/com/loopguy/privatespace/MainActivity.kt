@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,6 +54,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,10 +63,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
     private val profileRepository by lazy { ManagedProfileRepository(this) }
+    private val pinLockRepository by lazy { PinLockRepository(this) }
+    private var isUnlocked by mutableStateOf(true)
     private var profileStatus by androidx.compose.runtime.mutableStateOf(
         ManagedProfileState.NOT_PROVISIONED
     )
@@ -72,6 +79,11 @@ class MainActivity : ComponentActivity() {
     private var managedApps by androidx.compose.runtime.mutableStateOf<List<ManagedAppEntry>>(emptyList())
     private var appLaunchMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
     private var playStoreMessage by androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    override fun onStop() {
+        super.onStop()
+        if (pinLockRepository.isConfigured()) isUnlocked = false
+    }
 
     override fun onResume() {
         super.onResume()
@@ -81,6 +93,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isUnlocked = !pinLockRepository.isConfigured()
         val provisioner = ManagedProfileProvisioner(this)
         setContent {
             PrivateSpaceTheme {
@@ -95,6 +108,18 @@ class MainActivity : ComponentActivity() {
                 }
                 PrivateSpaceApp(
                     provisioningState = provisioner.checkReadiness(),
+                    isUnlocked = isUnlocked,
+                    onUnlock = { pin ->
+                        when (val result = pinLockRepository.verify(pin)) {
+                            PinCheckResult.Success -> { isUnlocked = true; null }
+                            PinCheckResult.Incorrect -> "Incorrect PIN."
+                            is PinCheckResult.Locked -> "Too many attempts. Try again in ${(result.remainingMs / 1000L).coerceAtLeast(1L)} seconds."
+                            PinCheckResult.NotConfigured -> { isUnlocked = true; null }
+                            PinCheckResult.KeyUnavailable -> "Secure PIN key is unavailable. Reconfigure the app lock from Security after resolving the device keystore issue."
+                        }
+                    },
+                    pinLockRepository = pinLockRepository,
+                    onPinCreated = { isUnlocked = true },
                     profileStatus = profileStatus,
                     managedApps = managedApps,
                     appLaunchMessage = appLaunchMessage,
@@ -162,6 +187,10 @@ private fun PrivateSpaceTheme(content: @Composable () -> Unit) {
 @Composable
 private fun PrivateSpaceApp(
     provisioningState: ProvisioningState,
+    isUnlocked: Boolean,
+    onUnlock: (String) -> String?,
+    pinLockRepository: PinLockRepository,
+    onPinCreated: () -> Unit,
     profileStatus: ManagedProfileState,
     managedApps: List<ManagedAppEntry>,
     appLaunchMessage: String?,
@@ -172,6 +201,10 @@ private fun PrivateSpaceApp(
     onStartProvisioning: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    if (!isUnlocked) {
+        PinUnlockScreen(onUnlock = onUnlock)
+        return
+    }
     Scaffold(
         modifier = Modifier.fillMaxSize().background(Canvas).windowInsetsPadding(WindowInsets.safeDrawing),
         topBar = {
@@ -221,7 +254,7 @@ private fun PrivateSpaceApp(
                     provisioningMessage = provisioningMessage,
                     onStartProvisioning = onStartProvisioning
                 )
-                2 -> SecurityScreen()
+                2 -> SecurityScreen(pinLockRepository = pinLockRepository, onPinCreated = onPinCreated)
                 else -> SettingsScreen()
             }
         }
@@ -452,18 +485,99 @@ private fun AddAppsScreen(
 }
 
 @Composable
-private fun SecurityScreen() {
+private fun SecurityScreen(
+    pinLockRepository: PinLockRepository,
+    onPinCreated: () -> Unit
+) {
+    var pin by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Security", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Row(Modifier.padding(18.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Violet, modifier = Modifier.size(30.dp))
-                Column {
-                    Text("App lock", fontWeight = FontWeight.SemiBold)
-                    Text("PIN, pattern and biometric setup will be available in a later phase.", style = MaterialTheme.typography.bodySmall)
+                Text(if (pinLockRepository.isConfigured()) "PIN lock is enabled" else "Set up app lock", fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (pinLockRepository.isConfigured())
+                        "Your six-digit PIN is protected by a non-exportable Android Keystore HMAC key. The app relocks when it leaves the foreground."
+                    else
+                        "Create a six-digit PIN. It is never saved as plain text. Five incorrect attempts trigger a timed lockout."
+                )
+                if (!pinLockRepository.isConfigured()) {
+                    OutlinedTextField(
+                        value = pin,
+                        onValueChange = { pin = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+                        label = { Text("Six-digit PIN") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = confirmation,
+                        onValueChange = { confirmation = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+                        label = { Text("Confirm PIN") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true
+                    )
+                    Button(
+                        onClick = {
+                            message = when {
+                                !PinLockPolicy.isValidPin(pin) -> "Enter exactly six digits."
+                                pin != confirmation -> "PINs do not match."
+                                !pinLockRepository.setPin(pin) -> "Could not create the secure PIN. Check that Android Keystore is available."
+                                else -> { onPinCreated(); "PIN lock enabled." }
+                            }
+                            if (pinLockRepository.isConfigured()) {
+                                pin = ""
+                                confirmation = ""
+                            }
+                        },
+                        enabled = pin.length == PinLockPolicy.PIN_LENGTH && confirmation.length == PinLockPolicy.PIN_LENGTH
+                    ) { Text("Enable PIN lock") }
+                } else {
+                    Text("To change the PIN, disable and reconfigure the lock in a future settings update. Do not uninstall or clear app data while relying on this lock.")
                 }
+                message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                Text(
+                    "Scope: this protects entry through the Private Space interface. It is not an Android-wide app lock and does not block every external intent, notification or system launch route.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun PinUnlockScreen(onUnlock: (String) -> String?) {
+    var pin by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<String?>(null) }
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(Icons.Rounded.Lock, contentDescription = null, tint = Violet, modifier = Modifier.size(44.dp))
+        Text("Private Space locked", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("Enter your six-digit PIN to continue.")
+        OutlinedTextField(
+            value = pin,
+            onValueChange = { pin = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+            label = { Text("PIN") },
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            singleLine = true
+        )
+        Button(
+            onClick = {
+                message = onUnlock(pin)
+                if (message == null) pin = ""
+            },
+            enabled = pin.length == PinLockPolicy.PIN_LENGTH
+        ) { Text("Unlock") }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
 
