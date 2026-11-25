@@ -18,6 +18,7 @@ internal sealed interface PinCheckResult {
     data class Locked(val remainingMs: Long) : PinCheckResult
     data object NotConfigured : PinCheckResult
     data object KeyUnavailable : PinCheckResult
+    data object InvalidNewPin : PinCheckResult
 }
 
 internal class PinLockRepository(context: Context) {
@@ -42,6 +43,18 @@ internal class PinLockRepository(context: Context) {
         } catch (_: Exception) {
             false
         }
+    }
+
+    @Synchronized
+    fun changePin(
+        currentPin: String,
+        newPin: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): PinCheckResult {
+        if (!PinLockPolicy.isValidPin(newPin)) return PinCheckResult.InvalidNewPin
+        val currentResult = verify(currentPin, nowMs)
+        if (currentResult != PinCheckResult.Success) return currentResult
+        return if (setPin(newPin)) PinCheckResult.Success else PinCheckResult.KeyUnavailable
     }
 
     @Synchronized
