@@ -291,3 +291,10 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Updated SDK installation to use channel 3 and the exact Android 17 preview package identifier. The host target/compile SDK remains 37.
 - Added the required Android 14+ special-use foreground-service subtype properties to the prototype manifest for the BlackBox daemon services; VPN remains disabled in the prototype.
 - The next Actions run must still prove the SDK install, upstream checkout, Bcore native build, APK builds, tests, lint, and the manifest merge.
+
+
+### 2026-11-25 — First BlackBox integration build failure diagnosed
+- Android SDK 37.0 preview installation, NDK 29 installation, and the pinned upstream source checkout all passed in Actions run #154.
+- The build then stopped during Gradle configuration because upstream Bcore uses the legacy Groovy call form `aidlPackagedList "…"`; AGP 9 exposes this as a mutable collection property on LibraryExtension.
+- Updated the pinned-checkout setup script to rewrite only those two declarations to `aidlPackagedList.add("…")`, preserving the same AIDL packaging entries without changing AGP or target SDK.
+- The next CI run must validate this compatibility patch and reveal any subsequent source/API/runtime build issues.
