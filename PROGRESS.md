@@ -54,7 +54,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Known blockers
 - Device/OEM/profile policy can prevent provisioning; validate on physical devices.
 - Work-profile app and Play Store availability varies.
-- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery, cross-profile app launch, managed Play Store launch and real app-icon loading/rendering are implemented and CI-validated. PIN setup, verification, backoff and foreground relocking are implemented; biometric, pattern, PIN change/recovery and device validation remain pending.
+- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery, cross-profile app launch, managed Play Store launch and real app-icon loading/rendering are implemented and CI-validated. PIN setup, verification, backoff, foreground relocking, authenticated PIN change and optional AndroidX BiometricPrompt unlock are implemented; pattern, secure key recovery, cryptographic biometric binding and device validation remain pending.
 - CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
 - CI run #12 resolved AGP and dependencies but failed due to a missing `weight` import.
 - CI run #13 (ID 45403168773) failed because `androidx.compose.foundation.layout.weight` was imported as a top-level extension. The import was removed.
@@ -165,3 +165,12 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - The update writes a fresh random salt and replaces the HMAC verifier; it does not export or persist the raw PIN. If Keystore access fails, the app reports the failure rather than silently resetting the lock.
 - The new PIN-change UI and result-state handling are committed; CI is pending on the latest commit.
 - Remaining: BiometricPrompt, pattern lock, recovery UX for a genuinely invalidated Keystore key, and physical-device/lifecycle validation.
+
+
+### 2026-11-25 — Phase 4: biometric unlock implementation
+- CI run #42 passed APK assembly, unit tests and Android lint on commit `485caf7e1afa10152fe832981136a8e1b75c998a` before the biometric changes.
+- Added AndroidX Biometric and Fragment dependencies plus the `USE_BIOMETRIC` permission. MainActivity now uses FragmentActivity for the BiometricPrompt API.
+- Added a strong-biometric unlock action when the device has an enrolled strong biometric. The user can always choose the six-digit Private Space PIN instead; device credential is not substituted for the app PIN.
+- Enabling or disabling biometric unlock requires the current app PIN. The preference stores only an enabled flag; no biometric templates or biometric data are accessed or stored by the app.
+- Important boundary: this first integration uses the OS BiometricPrompt success callback and is not yet cryptographically bound to the PIN HMAC Keystore key. It is an OS-mediated convenience unlock, not proof of a CryptoObject-protected key operation. Cryptographic binding, pattern lock, secure key recovery, lifecycle/reboot tests and physical-device validation remain pending.
+- The new source changes have been committed and CI is the next validation gate.
