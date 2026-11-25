@@ -3,7 +3,10 @@ package com.loopguy.privatespace
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,10 +71,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val profileRepository by lazy { ManagedProfileRepository(this) }
     private val pinLockRepository by lazy { PinLockRepository(this) }
     private var isUnlocked by mutableStateOf(true)
+    private var biometricEnabled by mutableStateOf(false)
+    private var biometricAvailable by mutableStateOf(false)
+    private var biometricMessage by mutableStateOf<String?>(null)
     private var profileStatus by androidx.compose.runtime.mutableStateOf(
         ManagedProfileState.NOT_PROVISIONED
     )
@@ -89,6 +95,50 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         profileStatus = profileRepository.getState()
         managedApps = profileRepository.getLaunchableApps()
+        biometricEnabled = pinLockRepository.isBiometricEnabled()
+        biometricAvailable = BiometricManager.from(this).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    private fun requestBiometricUnlock() {
+        if (!pinLockRepository.isBiometricEnabled()) return
+        val capability = BiometricManager.from(this).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_STRONG
+        )
+        if (capability != BiometricManager.BIOMETRIC_SUCCESS) {
+            biometricMessage = "Strong biometrics are unavailable. Unlock with your app PIN."
+            return
+        }
+        biometricMessage = null
+        val prompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    super.onAuthenticationSucceeded(result)
+                    biometricMessage = null
+                    isUnlocked = true
+                }
+
+                override fun onAuthenticationFailed() {
+                    super.onAuthenticationFailed()
+                    biometricMessage = "Biometric not recognized. Try again or use your PIN."
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    super.onAuthenticationError(errorCode, errString)
+                    biometricMessage = "Biometric authentication ended. Use your app PIN if needed."
+                }
+            }
+        )
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock Private Space")
+            .setSubtitle("Authenticate with a strong enrolled biometric")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .setNegativeButtonText("Use PIN")
+            .build()
+        prompt.authenticate(promptInfo)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,6 +159,23 @@ class MainActivity : ComponentActivity() {
                 PrivateSpaceApp(
                     provisioningState = provisioner.checkReadiness(),
                     isUnlocked = isUnlocked,
+                    onBiometricUnlock = { requestBiometricUnlock() },
+                    biometricEnabled = biometricEnabled,
+                    biometricAvailable = biometricAvailable,
+                    biometricMessage = biometricMessage,
+                    onSetBiometric = { pin, enabled ->
+                        when (val result = pinLockRepository.setBiometricEnabled(pin, enabled)) {
+                            PinCheckResult.Success -> {
+                                biometricEnabled = enabled
+                                null
+                            }
+                            PinCheckResult.Incorrect -> "Current PIN is incorrect."
+                            is PinCheckResult.Locked -> "Too many attempts. Try again in ${(result.remainingMs / 1000L).coerceAtLeast(1L)} seconds."
+                            PinCheckResult.NotConfigured -> "Set up the app PIN before enabling biometrics."
+                            PinCheckResult.KeyUnavailable -> "Could not save the biometric preference securely."
+                            PinCheckResult.InvalidNewPin -> "Invalid PIN."
+                        }
+                    },
                     onUnlock = { pin ->
                         when (val result = pinLockRepository.verify(pin)) {
                             PinCheckResult.Success -> { isUnlocked = true; null }
@@ -190,6 +257,11 @@ private fun PrivateSpaceApp(
     provisioningState: ProvisioningState,
     isUnlocked: Boolean,
     onUnlock: (String) -> String?,
+    onBiometricUnlock: () -> Unit,
+    biometricEnabled: Boolean,
+    biometricAvailable: Boolean,
+    biometricMessage: String?,
+    onSetBiometric: (String, Boolean) -> String?,
     pinLockRepository: PinLockRepository,
     onPinCreated: () -> Unit,
     profileStatus: ManagedProfileState,
@@ -203,7 +275,11 @@ private fun PrivateSpaceApp(
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     if (!isUnlocked) {
-        PinUnlockScreen(onUnlock = onUnlock)
+        PinUnlockScreen(
+            onUnlock = onUnlock,
+            onBiometricUnlock = if (biometricEnabled && biometricAvailable) onBiometricUnlock else null,
+            biometricMessage = biometricMessage
+        )
         return
     }
     Scaffold(
@@ -255,7 +331,13 @@ private fun PrivateSpaceApp(
                     provisioningMessage = provisioningMessage,
                     onStartProvisioning = onStartProvisioning
                 )
-                2 -> SecurityScreen(pinLockRepository = pinLockRepository, onPinCreated = onPinCreated)
+                2 -> SecurityScreen(
+                    pinLockRepository = pinLockRepository,
+                    onPinCreated = onPinCreated,
+                    biometricEnabled = biometricEnabled,
+                    biometricAvailable = biometricAvailable,
+                    onSetBiometric = onSetBiometric
+                )
                 else -> SettingsScreen()
             }
         }
@@ -488,7 +570,10 @@ private fun AddAppsScreen(
 @Composable
 private fun SecurityScreen(
     pinLockRepository: PinLockRepository,
-    onPinCreated: () -> Unit
+    onPinCreated: () -> Unit,
+    biometricEnabled: Boolean,
+    biometricAvailable: Boolean,
+    onSetBiometric: (String, Boolean) -> String?
 ) {
     var currentPin by remember { mutableStateOf("") }
     var newPin by remember { mutableStateOf("") }
@@ -573,6 +658,25 @@ private fun SecurityScreen(
                         (!configured || currentPin.length == PinLockPolicy.PIN_LENGTH)
                 ) { Text(if (configured) "Change PIN" else "Enable PIN lock") }
 
+                if (configured) {
+                    Text(
+                        if (biometricAvailable) "Strong biometric authentication is available on this device."
+                        else "No enrolled strong biometric is currently available. You can continue using your PIN.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = {
+                            message = onSetBiometric(currentPin, !biometricEnabled)
+                            messageIsError = message != null
+                            if (message == null) currentPin = ""
+                        },
+                        enabled = currentPin.length == PinLockPolicy.PIN_LENGTH &&
+                            (biometricAvailable || biometricEnabled)
+                    ) {
+                        Text(if (biometricEnabled) "Disable biometric unlock" else "Enable biometric unlock")
+                    }
+                }
                 message?.let {
                     Text(
                         it,
@@ -596,7 +700,11 @@ private fun SecurityScreen(
 }
 
 @Composable
-private fun PinUnlockScreen(onUnlock: (String) -> String?) {
+private fun PinUnlockScreen(
+    onUnlock: (String) -> String?,
+    onBiometricUnlock: (() -> Unit)?,
+    biometricMessage: String?
+) {
     var pin by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     Column(
@@ -622,6 +730,10 @@ private fun PinUnlockScreen(onUnlock: (String) -> String?) {
             },
             enabled = pin.length == PinLockPolicy.PIN_LENGTH
         ) { Text("Unlock") }
+        if (onBiometricUnlock != null) {
+            Button(onClick = onBiometricUnlock) { Text("Unlock with biometrics") }
+        }
+        biometricMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
