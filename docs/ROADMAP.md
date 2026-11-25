@@ -52,7 +52,8 @@ Exit: independent work-profile app copy is installed and launches.
 - [x] PIN change authenticated by the current PIN; replacement verifier uses a fresh random salt.
 - [ ] Secure recovery UX when Keystore key is invalidated.
 - [ ] Pattern setup/change.
-- [ ] BiometricPrompt and device credential fallback.
+- [x] AndroidX BiometricPrompt strong-biometric unlock with PIN-authenticated opt-in and app-PIN fallback.
+- [ ] Cryptographically bind biometric authentication to a Keystore operation; Android device-credential fallback.
 - [ ] Test missing biometrics, lockout, process recreation and reboot.
 - [ ] Validate lock/relock lifecycle on physical devices.
 Exit: documented, tested launcher gate with accurate boundary claims.
