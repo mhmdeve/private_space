@@ -8,9 +8,9 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 4 — PIN app lock
 - Last updated: 2026-11-25
-- Current build: CI run `45544022679` passed debug APK assembly, unit tests and Android lint on `d402d58dd2651490247cfc81072824a2972c54d7`. New artifact and lockout changes are awaiting CI.
-- Last validated commit: `d402d58dd2651490247cfc81072824a2972c54d7` (CI run `45544022679`: APK build, unit tests and lint passed).
-- Latest implementation: Keystore-backed PIN and cryptographically bound biometric unlock; monotonic, reboot-aware lockout logic and downloadable debug APK artifact are now added but await CI.
+- Current build: CI run #65 (`45546087007`) passed debug APK assembly, unit tests and lint on `e0a6a915e882c317e752368ddf9659239c28c71f`. Direct-release publishing workflow is now being added and awaits CI.
+- Last validated implementation commit: `e0a6a915e882c317e752368ddf9659239c28c71f` (CI run #65: APK build, unit tests and lint passed).
+- Latest implementation: Keystore-backed PIN and cryptographically bound biometric unlock; monotonic, reboot-aware lockout; ASCII-only PIN entry; direct APK release publishing workflow in progress.
 - Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
 
 ## Phase tracker
@@ -31,7 +31,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - [x] Kotlin, Compose and Material 3 scaffold.
 - [x] API 30 minimum SDK and app shell with Space/Add apps/Security/Settings.
 - [x] GitHub Actions build/test workflow.
-- [x] Upload debug APK from each workflow run as a downloadable artifact (14-day retention).
+- [x] Publish the debug APK as a direct `.apk` asset on a rolling GitHub prerelease (`debug-latest`); no user-facing ZIP artifact.
 - [x] Removed redundant Kotlin Android plugin for AGP built-in Kotlin.
 - [x] Removed obsolete `kotlinOptions` DSL under AGP built-in Kotlin.
 - [x] Green CI build, unit tests and lint (runs #15–#30; run #30 validated commit `3ecb34c`).
@@ -191,3 +191,10 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Replaced wall-clock PIN lockout deadlines with `SystemClock.elapsedRealtime()` plus Android's boot count. Clock changes during a boot no longer shorten a lockout; if the device reboots during an active lockout, the full remaining lockout duration is restarted conservatively.
 - Added pure policy tests for same-boot expiry, reboot restart and ASCII-only PIN digits; updated PIN input fields to accept ASCII digits only.
 - Current code, tests and workflow changes are committed; the new CI run must pass before treating this work as validated. Physical-device tests remain required.
+
+
+### 2026-11-25 — Direct APK distribution
+- CI run #65 (ID `45546087007`) completed successfully on `e0a6a915e882c317e752368ddf9659239c28c71f`: debug APK assembly, unit tests and Android lint all passed.
+- Replaced the Actions ZIP artifact upload with a GitHub prerelease asset published directly as `app-debug.apk` under the rolling `debug-latest` prerelease. The release action overwrites the prior APK so the same direct download URL always points to the newest successful main-branch build.
+- Release publishing runs after build, tests and lint, on main pushes and manual workflow dispatch; pull requests do not publish public release assets.
+- The workflow change is committed separately and must pass CI before the direct download is considered available. The debug APK remains a test build, not a production-signed release.
