@@ -14,7 +14,7 @@ This is an experiment, not a claim that a virtual container provides the same se
 
 ### Black00Z/Blacks-BlackBox
 
-Initial candidate because its public repository currently includes an Apache-2.0 LICENSE and describes work on Android 14+/16 compatibility, ARM64 testing, APK and split-APK import, and install/launch smoke tooling.
+Initial candidate because its public repository includes an Apache-2.0 LICENSE and describes work on Android 14+/16 compatibility, ARM64 testing, APK and split-APK import, and install/launch smoke tooling. The checked `main` HEAD is `40282a7bf4500948cfd598fc67e6e63114b26dd9` (2026-05-12), so it is not a continuously current upstream and needs a fresh activity check before adoption.
 
 Repository: https://github.com/Black00Z/Blacks-BlackBox
 
@@ -24,6 +24,12 @@ Important caveats from its own README:
 - The repository is an application with multiple Gradle modules, not a small, stable drop-in SDK.
 - Its root build currently declares compile SDK 35, target SDK 28 and min SDK 21. Private Space currently uses compile SDK 37, target SDK 37 and min SDK 30. Integration therefore requires deliberate Gradle, manifest, target-SDK and API compatibility work.
 - Audit all bundled modules, native libraries, transitive dependencies, notices, and provenance before redistribution. An Apache-2.0 LICENSE at the root does not automatically relicense separately bundled third-party components.
+
+### BlackBoxReborn (fdavids77)
+
+Repository: https://github.com/fdavids77/BlackBoxReborn
+
+The README claims Android 14–17 compatibility and documents a Samsung A25 test, but its checked branch HEAD is `7b86a9d62a974650e0659825758931cd91140827` (2026-08-14). More importantly, the README advertises GPL-3.0 while the fetched LICENSE file contains Apache License 2.0 text. This is a material licence inconsistency. Do not copy, link, redistribute or integrate this code until the repository owner clarifies the authoritative licence and all upstream/native dependency obligations. Its documented UID-spoofing and research work is not a reason to adopt identity-evasion functionality; Private Space must not implement bypasses of app security or platform attestation.
 
 ### Other candidates
 
@@ -44,16 +50,17 @@ Do not mix guest package identifiers or runtime user IDs with Android's real `Us
 
 ## First proof-of-concept milestone
 
-1. Build the candidate independently on the current CI toolchain before copying or modifying its source.
-2. Identify its exact commit, source licence, NOTICE files, bundled native binaries, dependency licences and required build tools.
-3. Run its provided smoke test on a physical ARM64 device.
-4. Integrate only the minimum engine modules behind `VirtualContainerEngine`; do not replace the current app shell.
-5. Import one user-selected, benign test APK through SAF.
-6. Install it as a guest and launch it from the Private Space UI.
-7. Install the same test app as a second guest identity and verify its app-private files/preferences/databases are not shared between guest identities.
-8. Verify host launcher does not receive guest launcher activities/icons.
-9. Test uninstall, force-stop, host process death, device reboot and guest data retention.
-10. Record device model, Android version, ABI, engine commit, logs and pass/fail evidence.
+1. Select a candidate only after source provenance, exact commit, licence and dependency audit. Black00Z/Blacks-BlackBox is the first build candidate; BlackBoxReborn is blocked pending licence clarification.
+2. Build the selected candidate independently on the current CI toolchain before copying or modifying its source.
+3. Identify its exact commit, source licence, NOTICE files, bundled native binaries, dependency licences and required build tools.
+4. Run its provided smoke test on a physical ARM64 device.
+5. Integrate only the minimum engine modules behind `VirtualContainerEngine`; do not replace the current app shell.
+6. Import one user-selected, benign test APK through SAF.
+7. Install it as a guest and launch it from the Private Space UI.
+8. Install the same test app as a second guest identity and verify its app-private files/preferences/databases are not shared between guest identities.
+9. Verify host launcher does not receive guest launcher activities/icons.
+10. Test uninstall, force-stop, host process death, device reboot and guest data retention.
+11. Record device model, Android version, ABI, engine commit, logs and pass/fail evidence.
 
 ## Security and compatibility requirements
 
