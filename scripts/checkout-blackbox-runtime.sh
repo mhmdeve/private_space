@@ -16,3 +16,9 @@ if [[ "$actual" != "40282a7bf4500948cfd598fc67e6e63114b26dd9" ]]; then
 fi
 
 echo "Checked out pinned Blacks-BlackBox source: $actual"
+
+mkdir -p blackbox-prototype/src/main/assets/third_party
+cp third_party/Blacks-BlackBox/LICENSE \
+  blackbox-prototype/src/main/assets/third_party/Blacks-BlackBox-LICENSE.txt
+cp third_party/Blacks-BlackBox/README.md \
+  blackbox-prototype/src/main/assets/third_party/Blacks-BlackBox-README.md
