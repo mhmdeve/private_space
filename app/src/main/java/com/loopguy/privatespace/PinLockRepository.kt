@@ -57,6 +57,16 @@ internal class PinLockRepository(context: Context) {
         return if (setPin(newPin)) PinCheckResult.Success else PinCheckResult.KeyUnavailable
     }
 
+    fun isBiometricEnabled(): Boolean = preferences.getBoolean(KEY_BIOMETRIC_ENABLED, false)
+
+    @Synchronized
+    fun setBiometricEnabled(pin: String, enabled: Boolean): PinCheckResult {
+        val result = verify(pin)
+        if (result != PinCheckResult.Success) return result
+        val saved = preferences.edit().putBoolean(KEY_BIOMETRIC_ENABLED, enabled).commit()
+        return if (saved) PinCheckResult.Success else PinCheckResult.KeyUnavailable
+    }
+
     @Synchronized
     fun verify(pin: String, nowMs: Long = System.currentTimeMillis()): PinCheckResult {
         if (!isConfigured()) return PinCheckResult.NotConfigured
@@ -125,5 +135,6 @@ internal class PinLockRepository(context: Context) {
         private const val KEY_VERIFIER = "pin_verifier"
         private const val KEY_FAILURES = "failed_attempts"
         private const val KEY_LOCKOUT_UNTIL = "lockout_until"
+        private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
     }
 }
