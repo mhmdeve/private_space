@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [main, 'experiment/virtual-container']
+    branches: [main, 'experiment/virtual-container', 'experiment/blackbox-runtime']
   pull_request:
   workflow_dispatch:
 
@@ -20,26 +20,44 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android 37 and BlackBox native toolchain
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;29.0.13846066"
+
+      - name: Fetch pinned BlackBox source
+        run: bash scripts/checkout-blackbox-runtime.sh
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.0'
 
-      - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Build app, isolated runtime prototype and guest probe APKs
+        run: |
+          gradle --no-daemon \
+            :app:assembleDebug \
+            :blackbox-prototype:assembleDebug \
+            :guest-probe:assembleDebug
 
-      - name: Upload debug APK artifact
+      - name: Upload APK artifacts
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: private-space-debug-apk-${{ github.sha }}
-          path: app/build/outputs/apk/debug/*.apk
+          name: private-space-blackbox-prototype-${{ github.sha }}
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            blackbox-prototype/build/outputs/apk/debug/*.apk
+            guest-probe/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -47,4 +65,8 @@ jobs:
         run: gradle --no-daemon :app:testDebugUnitTest
 
       - name: Run Android lint
-        run: gradle --no-daemon :app:lintDebug
+        run: |
+          gradle --no-daemon \
+            :app:lintDebug \
+            :blackbox-prototype:lintDebug \
+            :guest-probe:lintDebug
