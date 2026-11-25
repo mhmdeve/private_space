@@ -8,9 +8,9 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 4 — PIN app lock
 - Last updated: 2026-11-25
-- Current build: CI run #30 passed debug APK assembly, unit tests and Android lint on `3ecb34c6e1c7d7c2b407694a3a391dcba9a01a03`; PIN implementation CI is running.
-- Last validated commit: `3ecb34c6e1c7d7c2b407694a3a391dcba9a01a03` (CI run #30 build, tests and lint passed).
-- Latest implementation: Keystore-backed six-digit PIN verifier, timed failed-attempt throttling, PIN setup/unlock UI and relocking on activity stop.
+- Current build: CI run #37 passed debug APK assembly, unit tests and Android lint on `12ef424b0b3e6685c36f27b596488f85ac828348`; PIN-change implementation CI is running.
+- Last validated commit: `12ef424b0b3e6685c36f27b596488f85ac828348` (CI run #37 build, tests and lint passed).
+- Latest implementation: Keystore-backed six-digit PIN verifier, timed failed-attempt throttling, PIN setup/change UI and relocking on activity stop.
 - Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
 
 ## Phase tracker
@@ -20,7 +20,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 | 1 | Android scaffold, dependencies, CI and app shell | Complete (CI green; wrapper remains) |
 | 2 | Managed-profile provisioning and lifecycle | In progress (CI green; physical-device validation pending) |
 | 3 | App discovery, add/import, launcher and Play Store routes | In progress |
-| 4 | PIN, pattern, biometric and secure storage | In progress (PIN foundation implemented; CI/device validation pending) |
+| 4 | PIN, pattern, biometric and secure storage | In progress (PIN setup/change, Keystore verifier and throttling implemented; latest CI pending) |
 | 5 | Optional consent-based screen recording | Not started |
 | 6 | Settings, accessibility and UI polish | Not started |
 | 7 | Security, OEM compatibility and performance | Not started |
@@ -157,3 +157,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Added PIN creation/confirmation and a dedicated unlock screen. The app relocks when the activity leaves the foreground (`onStop`).
 - Added unit tests for PIN validation and lockout schedule. CI run #33 is pending for commit `09d5658f20e52038dcc9f6f0d9bb752a7f5649cd` and will be re-run by the test/documentation follow-up.
 - Security boundary: this gates the Private Space UI only; it is not an OS-wide app lock. Keystore invalidation recovery, PIN change, pattern, biometrics, UI lifecycle edge cases and physical-device verification remain outstanding.
+
+
+### 2026-11-25 — Phase 4: authenticated PIN change
+- CI run #37 passed APK assembly, unit tests and lint on `12ef424b0b3e6685c36f27b596488f85ac828348`.
+- Added PIN change requiring the current PIN to verify successfully before a new PIN is written. New PIN confirmation is required; failed current-PIN checks continue through the existing lockout policy.
+- The update writes a fresh random salt and replaces the HMAC verifier; it does not export or persist the raw PIN. If Keystore access fails, the app reports the failure rather than silently resetting the lock.
+- The new PIN-change UI and result-state handling are committed; CI is pending on the latest commit.
+- Remaining: BiometricPrompt, pattern lock, recovery UX for a genuinely invalidated Keystore key, and physical-device/lifecycle validation.
