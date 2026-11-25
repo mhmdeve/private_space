@@ -47,6 +47,8 @@ Exit: independent work-profile app copy is installed and launches.
 - [x] Android Keystore HMAC-SHA-256 verifier with random salt; never persist raw PIN.
 - [x] Constant-time verifier comparison.
 - [x] Failed-attempt throttling: five failures trigger 30 seconds, exponential backoff capped at 15 minutes.
+- [x] Use monotonic elapsed time for lockout expiry; restart an active lockout after reboot rather than trusting mutable wall-clock time.
+- [x] Restrict PIN characters to six ASCII digits.
 - [x] Dedicated PIN unlock screen and relock on activity stop.
 - [x] Unit tests for PIN validation and lockout schedule.
 - [x] PIN change authenticated by the current PIN; replacement verifier uses a fresh random salt.
@@ -55,8 +57,8 @@ Exit: independent work-profile app copy is installed and launches.
 - [x] AndroidX BiometricPrompt strong-biometric unlock with PIN-authenticated opt-in and app-PIN fallback.
 - [x] Bind biometric unlock to a per-use authenticated Android Keystore HMAC operation via CryptoObject.
 - [x] Disable biometric convenience unlock safely if the biometric key is invalidated or unavailable; preserve app-PIN recovery.
-- [ ] Cryptographically bind biometric authentication to a Keystore operation; Android device-credential fallback.
-- [ ] Test missing biometrics, lockout, process recreation and reboot.
+- [x] Cryptographically bind biometric authentication to a Keystore operation via `BiometricPrompt.CryptoObject`.
+- [ ] Test missing biometrics, lockout, process recreation and reboot on physical devices (pure lockout-policy tests are in place).
 - [ ] Validate lock/relock lifecycle on physical devices.
 Exit: documented, tested launcher gate with accurate boundary claims.
 
