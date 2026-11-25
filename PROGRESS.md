@@ -6,12 +6,12 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Project: Private Space
 - Repository: https://github.com/mhmdeve/private_space
 - Branch: `main` (PR #1 merged); `experiment/virtual-container` is retained as a historical working branch.
-- Current phase: Mainline promotion, visual identity refresh, then virtual-container feasibility and engine-boundary prototype.
+- Current phase: Isolated BlackBox runtime prototype; production Work Profile app remains the fallback until physical-device isolation and lifecycle gates pass.
 - Last updated: 2026-11-25
 - Current delivery: Debug APKs are uploaded as GitHub Actions artifacts only (14-day retention); no GitHub Release publishing.
 - Latest mainline merge: `3d4a9e21bf187961ddb7c724e9a38f30b585fe42` (PR #1 merged).
 - Latest implementation: automatic opt-in biometric unlock; user-approved APK import in managed profile; personal-app APK export/share for single-APK packages; adaptive themed icon and Android 12+ dynamic UI colour.
-- The managed-profile implementation remains the functioning baseline. Virtual-container code is contract scaffolding only; no candidate engine source is integrated.
+- The managed-profile implementation remains the functioning baseline on main. BlackBox is now integrated only into a separate experimental prototype module; it is not yet part of the production app.
 
 ## Phase tracker
 | Phase | Scope | Status |
@@ -268,3 +268,19 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - The BlackBox candidate source, manifest, native libraries and permissions remain excluded. The candidate workflow failure on the branding branch is separate from the Android app build and does not alter the integration decision.
 - Android CI was queued on the merge commit; do not claim the new launcher artwork is build-validated until that run completes.
 - APK delivery remains GitHub Actions artifacts only; do not publish APKs in GitHub Releases.
+
+
+### 2026-11-25 — BlackBox runtime prototype branch started
+- Created `experiment/blackbox-runtime` from the green mainline. Main remains unchanged as the working fallback.
+- Added a reproducible checkout script pinned to `Black00Z/Blacks-BlackBox` revision `40282a7bf4500948cfd598fc67e6e63114b26dd9`. The upstream checkout is ignored by Git and fetched by CI.
+- Added an isolated `:blackbox-prototype` application module that links upstream `:Bcore`, `:black-reflection` and `:compiler`; it does not add BlackBox to the production `:app` module.
+- Implemented the upstream Application bootstrap sequence: `closeCodeInit`, `onBeforeMainApplicationAttach`, `doAttachBaseContext`, `onAfterMainApplicationAttach`, and `doCreate`. The runtime adapter disables VPN and remote log destination, and declines All files access requests.
+- Added SAF document-picker APK import through `installPackageAsUser(Uri, 0)`, guest package enumeration, launch via `launchApk`, and stop via `stopPackage`.
+- Added a separate `:guest-probe` APK. It writes a UUID marker under `filesDir` so the normal installation and virtual installation can be compared for private-data separation and persistence.
+- Corrected an earlier overstatement in the candidate audit: upstream `launchApk` checks All files access but, when the lifecycle callback returns false, continues the launch attempt; the SAF Uri installation overload is also present. This permits a limited restricted-storage proof of concept. Apps requiring shared-storage paths may still fail, and broad compatibility is not implied.
+- The prototype and guest probe retain target SDK 37. The upstream sample app's target SDK 28 is not copied into either host application; Bcore is consumed as a library module.
+- The upstream README describes a selective compatibility scope and its own primary smoke validation includes Work Profile use. Plain-host integration therefore remains a key unproven scenario.
+- The prototype manifest uses a manifest-merger remove-all marker for upstream uses-permission declarations and adds a narrow allowlist. This must be verified from the merged manifest and built APK before device installation.
+- Android CI now checks out the pinned runtime, uses JDK 21 and NDK 29, builds all three APKs, and uploads them as Actions artifacts only. No Release publishing is configured.
+- Status: source prototype authored; CI build, merged-manifest inspection, and physical-device tests are pending. Do not claim guest launch or data separation until verified on hardware.
+- Test protocol and constraints: `docs/BLACKBOX_RUNTIME_PROTOTYPE.md`.
