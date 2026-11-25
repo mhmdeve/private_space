@@ -49,7 +49,8 @@ Exit: independent work-profile app copy is installed and launches.
 - [x] Failed-attempt throttling: five failures trigger 30 seconds, exponential backoff capped at 15 minutes.
 - [x] Dedicated PIN unlock screen and relock on activity stop.
 - [x] Unit tests for PIN validation and lockout schedule.
-- [ ] PIN change and secure recovery when Keystore key is invalidated.
+- [x] PIN change authenticated by the current PIN; replacement verifier uses a fresh random salt.
+- [ ] Secure recovery UX when Keystore key is invalidated.
 - [ ] Pattern setup/change.
 - [ ] BiometricPrompt and device credential fallback.
 - [ ] Test missing biometrics, lockout, process recreation and reboot.
