@@ -2,8 +2,11 @@ package com.loopguy.privatespace
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Process
 import android.os.UserManager
 
@@ -14,8 +17,35 @@ import android.os.UserManager
 internal data class ManagedAppEntry(
     val packageName: String,
     val label: String,
-    val componentName: ComponentName
+    val componentName: ComponentName,
+    val icon: Bitmap?
 )
+
+private fun LauncherActivityInfo.toManagedAppEntry(): ManagedAppEntry {
+    val appLabel = label?.toString()
+        ?.takeIf(String::isNotBlank)
+        ?: applicationInfo.packageName
+
+    val appIcon = runCatching {
+        val drawable = getBadgedIcon(0)
+        val sourceWidth = drawable.intrinsicWidth.takeIf { it > 0 } ?: 96
+        val sourceHeight = drawable.intrinsicHeight.takeIf { it > 0 } ?: 96
+        val scale = minOf(1f, 192f / maxOf(sourceWidth, sourceHeight))
+        val width = (sourceWidth * scale).toInt().coerceAtLeast(1)
+        val height = (sourceHeight * scale).toInt().coerceAtLeast(1)
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
+            drawable.setBounds(0, 0, width, height)
+            drawable.draw(Canvas(bitmap))
+        }
+    }.getOrNull()
+
+    return ManagedAppEntry(
+        packageName = applicationInfo.packageName,
+        label = appLabel,
+        componentName = componentName,
+        icon = appIcon
+    )
+}
 
 internal class ManagedProfileRepository(context: Context) {
     private val appContext = context.applicationContext
@@ -38,15 +68,7 @@ internal class ManagedProfileRepository(context: Context) {
 
             launcherApps.getActivityList(null, profile)
                 .filter { it.applicationInfo.packageName != appContext.packageName }
-                .map { activity ->
-                    ManagedAppEntry(
-                        packageName = activity.applicationInfo.packageName,
-                        label = activity.label?.toString()
-                            ?.takeIf(String::isNotBlank)
-                            ?: activity.applicationInfo.packageName,
-                        componentName = activity.componentName
-                    )
-                }
+                .map(LauncherActivityInfo::toManagedAppEntry)
                 .distinctBy(ManagedAppEntry::packageName)
                 .sortedBy(ManagedAppEntry::label)
         } catch (_: SecurityException) {
