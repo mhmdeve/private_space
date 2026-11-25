@@ -166,10 +166,12 @@ class MainActivity : FragmentActivity() {
                 val launcher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult()
                 ) { result ->
+                    profileStatus = profileRepository.getState()
+                    managedApps = profileRepository.getLaunchableApps()
                     provisioningMessage = if (result.resultCode == Activity.RESULT_OK) {
-                        "Android accepted the request. Complete the system setup screens; this result alone does not confirm profile creation."
+                        "Android accepted the initial request. Profile creation is not confirmed until the private profile appears below."
                     } else {
-                        "Profile setup was cancelled or could not be completed."
+                        "Android cancelled profile setup (result code " + result.resultCode + "). Check whether a work profile already exists, whether this device is managed by an organisation, and whether the manufacturer allows user-created managed profiles. If Android still shows an IT-admin message, this may be an OEM or device-policy restriction."
                     }
                 }
                 PrivateSpaceApp(
@@ -237,7 +239,9 @@ class MainActivity : FragmentActivity() {
                             } catch (_: ActivityNotFoundException) {
                                 provisioningMessage = "Android's managed-profile setup screen is unavailable."
                             } catch (_: SecurityException) {
-                                provisioningMessage = "Android blocked the managed-profile setup request."
+                                provisioningMessage = "Android blocked the managed-profile setup request. Check device-management settings or contact the administrator if this phone is organisation-managed."
+                            } catch (error: RuntimeException) {
+                                provisioningMessage = "Could not start Android profile setup: " + error.javaClass.simpleName + ". Check device compatibility and existing work-profile settings."
                             }
                         }
                     }
