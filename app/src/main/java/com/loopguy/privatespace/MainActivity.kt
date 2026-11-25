@@ -3,6 +3,7 @@ package com.loopguy.privatespace
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.ClipData
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -90,6 +91,7 @@ class MainActivity : FragmentActivity() {
     private var workImportMessage by mutableStateOf<String?>(null)
     private var pendingApkUri: Uri? = null
     private var biometricPromptRequested = false
+    private var biometricAttemptedForCurrentLock = false
     private var isUnlocked by mutableStateOf(true)
     private var biometricEnabled by mutableStateOf(false)
     private var biometricAvailable by mutableStateOf(false)
@@ -104,7 +106,10 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (pinLockRepository.isConfigured()) isUnlocked = false
+        if (pinLockRepository.isConfigured()) {
+            isUnlocked = false
+            biometricAttemptedForCurrentLock = false
+        }
     }
 
     override fun onResume() {
@@ -125,8 +130,8 @@ class MainActivity : FragmentActivity() {
         biometricAvailable = BiometricManager.from(this).canAuthenticate(
             BiometricManager.Authenticators.BIOMETRIC_STRONG
         ) == BiometricManager.BIOMETRIC_SUCCESS
-        if (!isManagedProfile && !isUnlocked && biometricEnabled && biometricAvailable && !biometricPromptRequested) {
-            biometricPromptRequested = true
+        if (!isManagedProfile && !isUnlocked && biometricEnabled && biometricAvailable && !biometricAttemptedForCurrentLock) {
+            biometricAttemptedForCurrentLock = true
             window.decorView.post { requestBiometricUnlock() }
         }
     }
@@ -139,6 +144,16 @@ class MainActivity : FragmentActivity() {
             return
         }
         launchApkInstaller(uri)
+    }
+
+    private fun shareApkToWorkProfile(uri: Uri) {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/vnd.android.package-archive"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(contentResolver, "Private Space APK", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(sendIntent, "Send APK to your work profile"))
     }
 
     private fun launchApkInstaller(uri: Uri) {
@@ -221,6 +236,10 @@ class MainActivity : FragmentActivity() {
         isUnlocked = !pinLockRepository.isConfigured()
         val provisioner = ManagedProfileProvisioner(this)
         val isManagedProfile = getSystemService(UserManager::class.java).isManagedProfile
+        val incomingApk = if (isManagedProfile && intent.action == Intent.ACTION_SEND) {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        } else null
         setContent {
             PrivateSpaceTheme {
                 if (isManagedProfile) {
@@ -302,8 +321,9 @@ class MainActivity : FragmentActivity() {
                     personalAppMessage = personalAppMessage,
                     onExportPersonalApp = { app ->
                         personalAppMessage = try {
-                            personalAppRepository.exportApk(app)
-                            "Exported ${app.label} APK to Downloads/PrivateSpace. Open the importer in your work profile and select the APK."
+                            val apkUri = personalAppRepository.exportApk(app)
+                            shareApkToWorkProfile(apkUri)
+                            "Choose Private Space in the Work section of Android's share sheet to install this APK in your managed profile."
                         } catch (error: Exception) {
                             error.message ?: "Could not export this app's APK."
                         }
@@ -333,6 +353,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+        if (incomingApk != null) installApkFromUri(incomingApk)
     }
 }
 
