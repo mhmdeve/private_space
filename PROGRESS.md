@@ -6,11 +6,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Project: Private Space
 - Repository: https://github.com/mhmdeve/private_space
 - Branch: main
-- Current phase: 3 — Managed-profile app discovery and launcher
-- Last updated: 2026-11-24
-- Current build: CI run #28 has passed debug APK assembly, unit tests and Android lint on `e72ca5ef7771a73413942c8e5dc3315df9222d07` (workflow cleanup still finishing at last check).
-- Last validated commit: `e72ca5ef7771a73413942c8e5dc3315df9222d07` (CI run #28 build, tests and lint passed).
-- Latest implementation: managed-profile Play Store launch plus retrieval/rendering of real, user-badged app icons in both launcher views.
+- Current phase: 4 — PIN app lock
+- Last updated: 2026-11-25
+- Current build: CI run #30 passed debug APK assembly, unit tests and Android lint on `3ecb34c6e1c7d7c2b407694a3a391dcba9a01a03`; PIN implementation CI is running.
+- Last validated commit: `3ecb34c6e1c7d7c2b407694a3a391dcba9a01a03` (CI run #30 build, tests and lint passed).
+- Latest implementation: Keystore-backed six-digit PIN verifier, timed failed-attempt throttling, PIN setup/unlock UI and relocking on activity stop.
 - Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
 
 ## Phase tracker
@@ -20,7 +20,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 | 1 | Android scaffold, dependencies, CI and app shell | Complete (CI green; wrapper remains) |
 | 2 | Managed-profile provisioning and lifecycle | In progress (CI green; physical-device validation pending) |
 | 3 | App discovery, add/import, launcher and Play Store routes | In progress |
-| 4 | PIN, pattern, biometric and secure storage | Not started |
+| 4 | PIN, pattern, biometric and secure storage | In progress (PIN foundation implemented; CI/device validation pending) |
 | 5 | Optional consent-based screen recording | Not started |
 | 6 | Settings, accessibility and UI polish | Not started |
 | 7 | Security, OEM compatibility and performance | Not started |
@@ -33,7 +33,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - [x] GitHub Actions build/test workflow.
 - [x] Removed redundant Kotlin Android plugin for AGP built-in Kotlin.
 - [x] Removed obsolete `kotlinOptions` DSL under AGP built-in Kotlin.
-- [x] Green CI build, unit tests and lint (runs #15–#28; run #28 validated commit `e72ca5e`).
+- [x] Green CI build, unit tests and lint (runs #15–#30; run #30 validated commit `3ecb34c`).
 - [ ] Add Gradle wrapper and validate a clean checkout.
 
 ## Toolchain decisions
@@ -47,14 +47,14 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Work-profile provisioning must be user-visible and system-approved. Ordinary apps cannot silently grant themselves profile-owner status.
 - An app added to the managed profile is a fresh installation; personal app private data and credentials are not copied.
 - Use supported PackageManager, LauncherApps, PackageInstaller and Managed Google Play flows only.
-- Launcher PIN/pattern/biometric protects the Private Space launcher entry, not every OS launch route.
+- Launcher PIN protects entry through the Private Space interface, not every OS launch route. PIN verifier uses Android Keystore HMAC; raw PIN is not persisted.
 - Screen recording must be user-started, MediaProjection-consented, visibly active, foreground-notification-backed and stoppable. Respect secure surfaces.
 - No root, hidden APIs, silent installs, Play Integrity bypass, accessibility abuse or covert recording.
 
 ## Known blockers
 - Device/OEM/profile policy can prevent provisioning; validate on physical devices.
 - Work-profile app and Play Store availability varies.
-- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery, cross-profile app launch, managed Play Store launch and real app-icon loading/rendering are implemented and CI-validated. PIN/pattern/biometric lock and recording remain pending.
+- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery, cross-profile app launch, managed Play Store launch and real app-icon loading/rendering are implemented and CI-validated. PIN setup, verification, backoff and foreground relocking are implemented; biometric, pattern, PIN change/recovery and device validation remain pending.
 - CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
 - CI run #12 resolved AGP and dependencies but failed due to a missing `weight` import.
 - CI run #13 (ID 45403168773) failed because `androidx.compose.foundation.layout.weight` was imported as a top-level extension. The import was removed.
@@ -149,3 +149,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Real app icons now load through `LauncherActivityInfo.getBadgedIcon(0)`, are bounded to 192 px during bitmap conversion, and render in the launcher grid and Add apps list. A generic icon remains as a fallback.
 - Still required: physical-device validation of managed-profile icon retrieval and Play Store availability.
 - Next implementation phase: secure launcher authentication (PIN verifier protected by Android Keystore, throttling, and AndroidX BiometricPrompt), with clear disclosure that the launcher gate is not an OS-wide lock.
+
+
+### 2026-11-25 — Phase 4: PIN lock foundation
+- Added a six-digit PIN policy and a pure exponential lockout schedule: five failures trigger 30 seconds, then the duration doubles up to 15 minutes.
+- Added Android Keystore HMAC-SHA-256 verification with a random 256-bit salt. The raw PIN is never persisted; the verifier and salt are stored in app-private preferences, and verifier comparison uses `MessageDigest.isEqual`.
+- Added PIN creation/confirmation and a dedicated unlock screen. The app relocks when the activity leaves the foreground (`onStop`).
+- Added unit tests for PIN validation and lockout schedule. CI run #33 is pending for commit `09d5658f20e52038dcc9f6f0d9bb752a7f5649cd` and will be re-run by the test/documentation follow-up.
+- Security boundary: this gates the Private Space UI only; it is not an OS-wide app lock. Keystore invalidation recovery, PIN change, pattern, biometrics, UI lifecycle edge cases and physical-device verification remain outstanding.
