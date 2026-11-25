@@ -17,6 +17,26 @@ fi
 
 echo "Checked out pinned Blacks-BlackBox source: $actual"
 
+# The upstream script uses the pre-AGP-9 Groovy method-call form. AGP 9 exposes
+# aidlPackagedList as a LibraryExtension collection property instead.
+python3 - <<'PY'
+from pathlib import Path
+
+build_file = Path("third_party/Blacks-BlackBox/Bcore/build.gradle")
+source = build_file.read_text()
+replacements = {
+    '    aidlPackagedList "android/app/IServiceConnection.aidl"':
+        '    aidlPackagedList.add("android/app/IServiceConnection.aidl")',
+    '    aidlPackagedList "android/accounts/IAccountManagerResponse.aidl"':
+        '    aidlPackagedList.add("android/accounts/IAccountManagerResponse.aidl")',
+}
+for old, new in replacements.items():
+    if old not in source:
+        raise SystemExit(f"Expected upstream AGP compatibility line not found: {old}")
+    source = source.replace(old, new)
+build_file.write_text(source)
+PY
+
 mkdir -p blackbox-prototype/src/main/assets/third_party
 cp third_party/Blacks-BlackBox/LICENSE \
   blackbox-prototype/src/main/assets/third_party/Blacks-BlackBox-LICENSE.txt
