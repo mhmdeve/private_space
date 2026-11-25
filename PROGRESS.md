@@ -5,13 +5,13 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Snapshot
 - Project: Private Space
 - Repository: https://github.com/mhmdeve/private_space
-- Branch: experiment/virtual-container (experimental; main remains unchanged)
-- Current phase: Virtual container feasibility and engine-boundary prototype
+- Branch: `main` is the release/development target; `experiment/virtual-container` is retained as a working branch until PR #1 is merged.
+- Current phase: Mainline promotion, visual identity refresh, then virtual-container feasibility and engine-boundary prototype.
 - Last updated: 2026-11-25
-- Current build: CI run #69 (45558891728) passed debug APK assembly, unit tests, Android lint and direct APK release publishing on b76a5e7b6dd22e736ea560ad68b98b3fefe04bb4.
-- Last validated implementation commit: b76a5e7b6dd22e736ea560ad68b98b3fefe04bb4 (CI run #69: APK build, unit tests, lint and direct APK publishing passed).
+- Current delivery: Debug APKs are uploaded as GitHub Actions artifacts only (14-day retention); no GitHub Release publishing.
+- Latest branch commit: `502a5e99f77725b6b5e5ace9d194e892f932d71b`; promotion PR #1 is open against `main`.
 - Latest implementation: automatic opt-in biometric unlock; user-approved APK import in managed profile; personal-app APK export/share for single-APK packages; adaptive themed icon and Android 12+ dynamic UI colour.
-- The existing managed-profile implementation remains on main as the rollback baseline. The virtual-container experiment is isolated on experiment/virtual-container.
+- The managed-profile implementation remains the functioning baseline. Virtual-container code is contract scaffolding only; no candidate engine source is integrated.
 
 ## Phase tracker
 | Phase | Scope | Status |
