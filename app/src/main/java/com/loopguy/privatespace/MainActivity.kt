@@ -111,14 +111,30 @@ class MainActivity : FragmentActivity() {
             return
         }
         biometricMessage = null
+        val biometricMac = pinLockRepository.createBiometricMac()
+        if (biometricMac == null) {
+            pinLockRepository.disableBiometricAfterKeyFailure()
+            biometricEnabled = false
+            biometricMessage = "Biometric key is unavailable or was invalidated. Unlock with your PIN, then enable biometrics again."
+            return
+        }
         val prompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
-                    biometricMessage = null
-                    isUnlocked = true
+                    val authenticatedMac = result.cryptoObject?.mac
+                    if (authenticatedMac != null &&
+                        pinLockRepository.completeBiometricAuthentication(authenticatedMac)
+                    ) {
+                        biometricMessage = null
+                        isUnlocked = true
+                    } else {
+                        pinLockRepository.disableBiometricAfterKeyFailure()
+                        biometricEnabled = false
+                        biometricMessage = "Biometric key verification failed. Use your app PIN and enable biometrics again."
+                    }
                 }
 
                 override fun onAuthenticationFailed() {
@@ -138,7 +154,7 @@ class MainActivity : FragmentActivity() {
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .setNegativeButtonText("Use PIN")
             .build()
-        prompt.authenticate(promptInfo)
+        prompt.authenticate(promptInfo, BiometricPrompt.CryptoObject(biometricMac))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
