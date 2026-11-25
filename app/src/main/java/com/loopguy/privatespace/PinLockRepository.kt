@@ -1,6 +1,8 @@
 package com.loopguy.privatespace
 
 import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -22,7 +24,8 @@ internal sealed interface PinCheckResult {
 }
 
 internal class PinLockRepository(context: Context) {
-    private val preferences = context.applicationContext
+    private val preferencesContext = context.applicationContext
+    private val preferences = preferencesContext
         .getSharedPreferences("private_space_lock", Context.MODE_PRIVATE)
 
     fun isConfigured(): Boolean =
@@ -38,7 +41,9 @@ internal class PinLockRepository(context: Context) {
                 .putString(KEY_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
                 .putString(KEY_VERIFIER, Base64.encodeToString(verifier, Base64.NO_WRAP))
                 .putInt(KEY_FAILURES, 0)
-                .remove(KEY_LOCKOUT_UNTIL)
+                .remove(KEY_LOCKOUT_DEADLINE)
+                .remove(KEY_LOCKOUT_DURATION)
+                .remove(KEY_LOCKOUT_BOOT_COUNT)
                 .commit()
         } catch (_: Exception) {
             false
@@ -49,10 +54,10 @@ internal class PinLockRepository(context: Context) {
     fun changePin(
         currentPin: String,
         newPin: String,
-        nowMs: Long = System.currentTimeMillis()
+        nowElapsedMs: Long = SystemClock.elapsedRealtime()
     ): PinCheckResult {
         if (!PinLockPolicy.isValidPin(newPin)) return PinCheckResult.InvalidNewPin
-        val currentResult = verify(currentPin, nowMs)
+        val currentResult = verify(currentPin, nowElapsedMs)
         if (currentResult != PinCheckResult.Success) return currentResult
         return if (setPin(newPin)) PinCheckResult.Success else PinCheckResult.KeyUnavailable
     }
@@ -127,34 +132,65 @@ internal class PinLockRepository(context: Context) {
     }
 
     @Synchronized
-    fun verify(pin: String, nowMs: Long = System.currentTimeMillis()): PinCheckResult {
+    fun verify(
+        pin: String,
+        nowElapsedMs: Long = SystemClock.elapsedRealtime()
+    ): PinCheckResult {
         if (!isConfigured()) return PinCheckResult.NotConfigured
-        val lockoutUntil = preferences.getLong(KEY_LOCKOUT_UNTIL, 0L)
-        if (nowMs < lockoutUntil) {
-            return PinCheckResult.Locked(lockoutUntil - nowMs)
+        val bootCount = Settings.Global.getInt(
+            preferencesContext.contentResolver,
+            Settings.Global.BOOT_COUNT,
+            0
+        )
+        val storedDuration = preferences.getLong(KEY_LOCKOUT_DURATION, 0L)
+        val storedBootCount = preferences.getInt(KEY_LOCKOUT_BOOT_COUNT, bootCount)
+        val remainingMs = PinLockPolicy.lockoutRemainingMs(
+            storedDeadlineElapsedMs = preferences.getLong(KEY_LOCKOUT_DEADLINE, 0L),
+            storedDurationMs = storedDuration,
+            storedBootCount = storedBootCount,
+            currentElapsedMs = nowElapsedMs,
+            currentBootCount = bootCount
+        )
+        if (remainingMs > 0L) {
+            if (storedBootCount != bootCount) {
+                preferences.edit()
+                    .putInt(KEY_LOCKOUT_BOOT_COUNT, bootCount)
+                    .putLong(KEY_LOCKOUT_DEADLINE, nowElapsedMs + remainingMs)
+                    .commit()
+            }
+            return PinCheckResult.Locked(remainingMs)
         }
-        if (!PinLockPolicy.isValidPin(pin)) return recordFailure(nowMs)
+        if (!PinLockPolicy.isValidPin(pin)) return recordFailure(nowElapsedMs, bootCount)
 
         return try {
             val salt = Base64.decode(preferences.getString(KEY_SALT, null), Base64.NO_WRAP)
             val expected = Base64.decode(preferences.getString(KEY_VERIFIER, null), Base64.NO_WRAP)
             val actual = calculateVerifier(salt, pin)
             if (MessageDigest.isEqual(expected, actual)) {
-                preferences.edit().putInt(KEY_FAILURES, 0).remove(KEY_LOCKOUT_UNTIL).commit()
+                preferences.edit()
+                    .putInt(KEY_FAILURES, 0)
+                    .remove(KEY_LOCKOUT_DEADLINE)
+                    .remove(KEY_LOCKOUT_DURATION)
+                    .remove(KEY_LOCKOUT_BOOT_COUNT)
+                    .commit()
                 PinCheckResult.Success
             } else {
-                recordFailure(nowMs)
+                recordFailure(nowElapsedMs, bootCount)
             }
         } catch (_: Exception) {
             PinCheckResult.KeyUnavailable
         }
     }
 
-    private fun recordFailure(nowMs: Long): PinCheckResult {
+    private fun recordFailure(nowElapsedMs: Long, bootCount: Int): PinCheckResult {
         val failures = preferences.getInt(KEY_FAILURES, 0) + 1
         val duration = PinLockPolicy.lockoutDurationMs(failures)
         val editor = preferences.edit().putInt(KEY_FAILURES, failures)
-        if (duration > 0L) editor.putLong(KEY_LOCKOUT_UNTIL, nowMs + duration)
+        if (duration > 0L) {
+            editor.putLong(KEY_LOCKOUT_DEADLINE, nowElapsedMs + duration)
+                .putLong(KEY_LOCKOUT_DURATION, duration)
+                .putInt(KEY_LOCKOUT_BOOT_COUNT, bootCount)
+        }
         editor.commit()
         return if (duration > 0L) PinCheckResult.Locked(duration) else PinCheckResult.Incorrect
     }
@@ -194,7 +230,9 @@ internal class PinLockRepository(context: Context) {
         private const val KEY_SALT = "pin_salt"
         private const val KEY_VERIFIER = "pin_verifier"
         private const val KEY_FAILURES = "failed_attempts"
-        private const val KEY_LOCKOUT_UNTIL = "lockout_until"
+        private const val KEY_LOCKOUT_DEADLINE = "lockout_deadline_elapsed"
+        private const val KEY_LOCKOUT_DURATION = "lockout_duration"
+        private const val KEY_LOCKOUT_BOOT_COUNT = "lockout_boot_count"
         private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
     }
 }
