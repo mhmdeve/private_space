@@ -2,8 +2,9 @@ name: Android CI
 
 on:
   push:
-    branches: [main, 'experiment/virtual-container', 'experiment/blackbox-runtime']
+    branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -42,24 +43,22 @@ jobs:
         with:
           gradle-version: '9.6.0'
 
-      - name: Build app, isolated runtime prototype and guest probe APKs
+      - name: Build Private Space and guest probe APKs
         run: |
           gradle --no-daemon \
             :app:assembleDebug \
-            :blackbox-prototype:assembleDebug \
             :guest-probe:assembleDebug
 
-      - name: Verify prototype APK permissions and native ABIs
-        run: bash scripts/verify-blackbox-prototype-apk.sh
+      - name: Verify app permissions and native ABIs
+        run: bash scripts/verify-blackbox-prototype-apk.sh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK artifacts
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: private-space-blackbox-prototype-${{ github.sha }}
+          name: private-space-virtualization-${{ github.sha }}
           path: |
             app/build/outputs/apk/debug/*.apk
-            blackbox-prototype/build/outputs/apk/debug/*.apk
             guest-probe/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
@@ -71,5 +70,4 @@ jobs:
         run: |
           gradle --no-daemon \
             :app:lintDebug \
-            :blackbox-prototype:lintDebug \
             :guest-probe:lintDebug

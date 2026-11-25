@@ -16,14 +16,12 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PrivateSpace"
-include(":app")
+include(":app", ":guest-probe")
 
-// BlackBox is fetched at a pinned upstream commit by the setup script.
-// Keeping it outside :app prevents its legacy manifest and native hooks from
-// entering the production app until the prototype passes its gates.
+// BlackBox is fetched at a pinned upstream commit by the CI bootstrap script.
 val blackBoxRoot = file("third_party/Blacks-BlackBox")
 if (blackBoxRoot.isDirectory) {
-    include(":Bcore", ":black-reflection", ":compiler", ":blackbox-prototype", ":guest-probe")
+    include(":Bcore", ":black-reflection", ":compiler")
     project(":Bcore").projectDir = file("$blackBoxRoot/Bcore")
     project(":black-reflection").projectDir = file("$blackBoxRoot/black-reflection")
     project(":compiler").projectDir = file("$blackBoxRoot/compiler")

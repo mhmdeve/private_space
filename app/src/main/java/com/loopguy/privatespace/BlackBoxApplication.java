@@ -1,4 +1,4 @@
-package com.loopguy.privatespace.blackboxprototype;
+package com.loopguy.privatespace;
 
 import android.app.Application;
 import android.content.Context;
@@ -10,9 +10,9 @@ import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.configuration.AppLifecycleCallback;
 import top.niunaijun.blackbox.app.configuration.ClientConfiguration;
 
-public final class BlackBoxPrototypeApplication extends Application {
-    private static final String TAG = "BlackBoxPrototype";
-    private static volatile String initializationFailure = "BlackBox runtime has not initialized";
+public final class BlackBoxApplication extends Application {
+    private static final String TAG = "PrivateSpaceRuntime";
+    private static volatile String initializationFailure = "Virtual runtime has not initialized";
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -22,45 +22,18 @@ public final class BlackBoxPrototypeApplication extends Application {
             core.closeCodeInit();
             core.onBeforeMainApplicationAttach(this, base);
             core.doAttachBaseContext(base, new ClientConfiguration() {
-                @Override
-                public String getHostPackageName() {
-                    return base.getPackageName();
-                }
-
-                @Override
-                public boolean isEnableDaemonService() {
-                    return true;
-                }
-
-                @Override
-                public boolean isUseVpnNetwork() {
-                    return false;
-                }
-
-                @Override
-                public boolean isHideRoot() {
-                    return false;
-                }
-
-                @Override
-                public boolean isDisableFlagSecure() {
-                    return false;
-                }
-
-                @Override
-                public boolean requestInstallPackage(File file, int userId) {
-                    return false;
-                }
-
-                @Override
-                public String getLogSenderChatId() {
-                    return "";
-                }
+                @Override public String getHostPackageName() { return base.getPackageName(); }
+                @Override public boolean isEnableDaemonService() { return true; }
+                @Override public boolean isUseVpnNetwork() { return false; }
+                @Override public boolean isHideRoot() { return false; }
+                @Override public boolean isDisableFlagSecure() { return false; }
+                @Override public boolean requestInstallPackage(File file, int userId) { return false; }
+                @Override public String getLogSenderChatId() { return ""; }
             });
             core.addAppLifecycleCallback(new AppLifecycleCallback() {
                 @Override
                 public boolean onStoragePermissionNeeded(String packageName, int userId) {
-                    Log.w(TAG, "Continuing without broad storage access for guest: " + packageName);
+                    Log.w(TAG, "Guest requested broad storage access; continuing without it: " + packageName);
                     return false;
                 }
             });
@@ -75,9 +48,7 @@ public final class BlackBoxPrototypeApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
-        if (initializationFailure != null) {
-            return;
-        }
+        if (initializationFailure != null) return;
         try {
             BlackBoxCore core = BlackBoxCore.get();
             core.doCreate();
@@ -91,9 +62,7 @@ public final class BlackBoxPrototypeApplication extends Application {
         }
     }
 
-    public static boolean isRuntimeReady() {
-        return initializationFailure == null;
-    }
+    public static boolean isRuntimeReady() { return initializationFailure == null; }
 
     public static String getInitializationFailure() {
         return initializationFailure == null ? "" : initializationFailure;

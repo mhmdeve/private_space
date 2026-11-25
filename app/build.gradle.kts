@@ -6,13 +6,14 @@ plugins {
 android {
     namespace = "com.loopguy.privatespace"
     compileSdk = 37
+    ndkVersion = "29.0.13846066"
 
     defaultConfig {
         applicationId = "com.loopguy.privatespace"
         minSdk = 30
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -27,6 +28,9 @@ android {
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -34,6 +38,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":Bcore"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.biometric)

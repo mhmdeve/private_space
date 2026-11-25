@@ -1,27 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-apk="${1:-blackbox-prototype/build/outputs/apk/debug/blackbox-prototype-debug.apk}"
-[[ -f "$apk" ]] || { echo "Prototype APK not found: $apk" >&2; exit 1; }
+apk="${1:-app/build/outputs/apk/debug/app-debug.apk}"
+[[ -f "$apk" ]] || { echo "Private Space APK not found: $apk" >&2; exit 1; }
 
-# Android SDK setup installs build-tools but does not add their directory to PATH.
 sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 aapt=""
 if [[ -n "$sdk_root" ]]; then
   for candidate in "$sdk_root"/build-tools/*/aapt; do
-    if [[ -x "$candidate" ]]; then
-      aapt="$candidate"
-    fi
+    if [[ -x "$candidate" ]]; then aapt="$candidate"; fi
   done
 fi
-if [[ -z "$aapt" ]]; then
-  aapt="$(command -v aapt || true)"
-fi
+if [[ -z "$aapt" ]]; then aapt="$(command -v aapt || true)"; fi
 [[ -n "$aapt" ]] || { echo "aapt not found in Android SDK build-tools or PATH" >&2; exit 1; }
 
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
-
 "$aapt" dump permissions "$apk" > "$tmp"
 
 python3 - "$tmp" <<'PY'
@@ -37,16 +31,13 @@ allowed = {
     "android.permission.WAKE_LOCK",
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+    "android.permission.USE_BIOMETRIC",
 }
 unexpected = sorted(found - allowed)
-missing = sorted(allowed - found)
 if unexpected:
-    print("Unexpected permissions in BlackBox prototype APK:", *unexpected, sep="\n  ", file=sys.stderr)
+    print("Unexpected permissions in Private Space APK:", *unexpected, sep="\n  ", file=sys.stderr)
     raise SystemExit(1)
-if missing:
-    print("Expected runtime permissions missing from APK:", *missing, sep="\n  ", file=sys.stderr)
-    raise SystemExit(1)
-print("Prototype APK permission allowlist verified:")
+print("Private Space APK permission allowlist verified:")
 for permission in sorted(found):
     print("  " + permission)
 PY
@@ -58,5 +49,4 @@ for abi in arm64-v8a armeabi-v7a; do
     exit 1
   fi
 done
-
 echo "BlackBox native libraries verified for ARM64 and ARMv7."

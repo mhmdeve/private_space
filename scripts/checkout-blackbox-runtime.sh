@@ -52,8 +52,8 @@ if count != 3:
 fingerprint_file.write_text(source.replace(old, '"fingerprint"'))
 PY
 
-mkdir -p blackbox-prototype/src/main/assets/third_party
+mkdir -p app/src/main/assets/third_party
 cp third_party/Blacks-BlackBox/LICENSE \
-  blackbox-prototype/src/main/assets/third_party/Blacks-BlackBox-LICENSE.txt
+  app/src/main/assets/third_party/Blacks-BlackBox-LICENSE.txt
 cp third_party/Blacks-BlackBox/README.md \
-  blackbox-prototype/src/main/assets/third_party/Blacks-BlackBox-README.md
+  app/src/main/assets/third_party/Blacks-BlackBox-README.md
