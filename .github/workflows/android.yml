@@ -32,7 +32,7 @@ jobs:
       - name: Install Android 37 and BlackBox native toolchain
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-37" "build-tools;37.0.0" "ndk;29.0.13846066"
+          sdkmanager --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.13846066"
 
       - name: Fetch pinned BlackBox source
         run: bash scripts/checkout-blackbox-runtime.sh
