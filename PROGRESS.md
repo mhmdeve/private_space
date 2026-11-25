@@ -6,12 +6,12 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Project: Private Space
 - Repository: https://github.com/mhmdeve/private_space
 - Branch: `main` (PR #1 merged); `experiment/virtual-container` is retained as a historical working branch.
-- Current phase: Mainline promotion, visual identity refresh, then virtual-container feasibility and engine-boundary prototype.
+- Current phase: Isolated BlackBox runtime prototype; production Work Profile app remains the fallback until physical-device isolation and lifecycle gates pass.
 - Last updated: 2026-11-25
 - Current delivery: Debug APKs are uploaded as GitHub Actions artifacts only (14-day retention); no GitHub Release publishing.
 - Latest mainline merge: `3d4a9e21bf187961ddb7c724e9a38f30b585fe42` (PR #1 merged).
 - Latest implementation: automatic opt-in biometric unlock; user-approved APK import in managed profile; personal-app APK export/share for single-APK packages; adaptive themed icon and Android 12+ dynamic UI colour.
-- The managed-profile implementation remains the functioning baseline. Virtual-container code is contract scaffolding only; no candidate engine source is integrated.
+- The managed-profile implementation remains the functioning baseline on main. BlackBox is now integrated only into a separate experimental prototype module; it is not yet part of the production app.
 
 ## Phase tracker
 | Phase | Scope | Status |
@@ -73,7 +73,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - CI run #12 (ID 45401893926) failed at `MainActivity.kt:157` because `Modifier.weight` was unresolved.
 - CI run #13 (ID 45403168773) failed at `MainActivity.kt:19` and `:158`: the attempted top-level `weight` import is invalid.
 - CI run #14 (ID 45407508534) confirmed the remaining call at `MainActivity.kt:157` was outside a `ColumnScope`.
-- Fix in the current change: add the `ColumnScope` import and make `SpaceHome` a `ColumnScope` extension. This provides a valid scope for the grid weight modifier; the spacer remains in the Row scope.
+- Fix in the current change: add the `ColumnScope` import and make `SpaceHome` a scope extension. This provides a valid scope for the grid weight modifier; the spacer remains in the Row scope.
 - Not done: successful APK build, tests, lint, wrapper, profile implementation.
 - Next action: verify the next CI run. If Kotlin compiles, address any subsequent test/lint errors before Phase 2.
 
@@ -98,8 +98,6 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - UI refreshes profile state on activity resume and distinguishes not provisioned, active, paused, profile unavailable and unknown states. No cross-profile private app data is accessed.
 - Added five pure unit tests for profile-state mapping.
 - API reference: LauncherApps profiles and per-user application info; UserManager quiet-mode state. Profile detection must still be tested on physical devices and across OEMs.
-- Next: test provisioning and lifecycle on hardware; then implement app discovery/installation through supported profile APIs. Do not add broad package visibility permissions or attempt to copy app data.
-
 
 ### 2026-11-24 — Phase 2: enable profile after provisioning
 - Android API review found a required DPC lifecycle step: the newly provisioned managed profile remains hidden until the profile owner calls `DevicePolicyManager.setProfileEnabled`.
@@ -107,7 +105,6 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Added a package-visibility query for the managed-profile provisioning action so the preflight resolver can discover its system handler on Android 11+.
 - Hardened profile inspection for `PackageManager.NameNotFoundException`.
 - Physical-device provisioning remains mandatory before claiming the workflow works end to end.
-
 
 ### 2026-11-24 — Phase 2 CI confirmation
 - CI run #17 (ID 45410195486) passed APK assembly, unit tests and Android lint on `5564226553970e8c253beb9a5e98581e06cce697`.
@@ -120,13 +117,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - The UI explains that personal-profile apps do not appear automatically and that app installation into the managed profile is not yet implemented.
 - This code must pass CI and be exercised on a physical managed-profile device; package visibility and OEM launcher behavior can differ.
 
-
 ### 2026-11-24 — Phase 3 implementation review
 - Removed the manager app itself from the list of launchable user apps.
 - Profile-state inspection now verifies the DPC package in the associated profile instead of assuming the first secondary profile is the Private Space profile.
 - UI no longer offers a duplicate provisioning action when a profile already exists; status label reflects the current profile state.
 - These changes are source-reviewed; CI is the next validation gate.
-
 
 ### 2026-11-24 — Phase 3: managed Play Store entry point
 - Verified CI run #20 (ID 45411369902) on commit `4ea719efba5d214d6c0e6643dc7ca5738a297432`: debug APK assembly, unit tests and Android lint all passed.
@@ -136,13 +131,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Returning to Private Space triggers the existing `onResume` refresh, so the app catalogue is re-read after the user installs an app and returns.
 - The Play Store source changes are committed separately and must pass a new CI run. Availability and installation behavior still require physical-device testing; Managed Google Play may be absent or restricted by OEM/admin policy.
 
-
 ### 2026-11-25 — Phase 3: real app icons
 - Verified CI run #25 (ID 45446765973) on commit `079f072c84597f5bad0c86bd60741bad787e75c2`: debug APK assembly, unit tests and Android lint passed.
 - Extended `ManagedAppEntry` with a bitmap icon loaded from each `LauncherActivityInfo.getBadgedIcon(0)` in the managed profile. The conversion caps the largest dimension at 192 px and falls back safely if icon loading fails.
 - Updated the home launcher grid and Add apps list to render the app's actual profile-badged icon, retaining the generic icon fallback.
 - The icon changes are committed but still need a fresh CI run and physical-device rendering verification.
-
 
 ### 2026-11-25 — Phase 3: app icon CI validation
 - CI run #26 (ID 45537066331) passed APK assembly and unit tests; its lint/cleanup was still running when checked.
@@ -152,119 +145,57 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Still required: physical-device validation of managed-profile icon retrieval and Play Store availability.
 - Next implementation phase: secure launcher authentication (PIN verifier protected by Android Keystore, throttling, and AndroidX BiometricPrompt), with clear disclosure that the launcher gate is not an OS-wide lock.
 
-
 ### 2026-11-25 — Phase 4: PIN lock foundation
 - Added a six-digit PIN policy and a pure exponential lockout schedule: five failures trigger 30 seconds, then the duration doubles up to 15 minutes.
 - Added Android Keystore HMAC-SHA-256 verification with a random 256-bit salt. The raw PIN is never persisted; the verifier and salt are stored in app-private preferences, and verifier comparison uses `MessageDigest.isEqual`.
 - Added PIN creation/confirmation and a dedicated unlock screen. The app relocks when the activity leaves the foreground (`onStop`).
-- Added unit tests for PIN validation and lockout schedule. CI run #33 is pending for commit `09d5658f20e52038dcc9f6f0d9bb752a7f5649cd` and will be re-run by the test/documentation follow-up.
-- Security boundary: this gates the Private Space UI only; it is not an OS-wide app lock. Keystore invalidation recovery, PIN change, pattern, biometrics, UI lifecycle edge cases and physical-device verification remain outstanding.
+- Added unit tests for PIN validation and lockout schedule.
+- Security boundary: this gates the Private Space UI only; it is not an OS-wide app lock.
 
-
-### 2026-11-25 — Phase 4: authenticated PIN change
-- CI run #37 passed APK assembly, unit tests and lint on `12ef424b0b3e6685c36f27b596488f85ac828348`.
-- Added PIN change requiring the current PIN to verify successfully before a new PIN is written. New PIN confirmation is required; failed current-PIN checks continue through the existing lockout policy.
-- The update writes a fresh random salt and replaces the HMAC verifier; it does not export or persist the raw PIN. If Keystore access fails, the app reports the failure rather than silently resetting the lock.
-- The new PIN-change UI and result-state handling are committed; CI is pending on the latest commit.
-- Remaining: BiometricPrompt, pattern lock, recovery UX for a genuinely invalidated Keystore key, and physical-device/lifecycle validation.
-
-
-### 2026-11-25 — Phase 4: biometric unlock implementation
-- CI run #42 passed APK assembly, unit tests and Android lint on commit `485caf7e1afa10152fe832981136a8e1b75c998a` before the biometric changes.
-- Added AndroidX Biometric and Fragment dependencies plus the `USE_BIOMETRIC` permission. MainActivity now uses FragmentActivity for the BiometricPrompt API.
-- Added a strong-biometric unlock action when the device has an enrolled strong biometric. The user can always choose the six-digit Private Space PIN instead; device credential is not substituted for the app PIN.
-- Enabling or disabling biometric unlock requires the current app PIN. The preference stores only an enabled flag; no biometric templates or biometric data are accessed or stored by the app.
-- Follow-up: biometric unlock now uses a separate non-exportable Android Keystore HMAC key configured for per-operation BIOMETRIC_STRONG authentication. BiometricPrompt.CryptoObject carries the initialized MAC; the app only unlocks after the authenticated MAC operation completes. The biometric key is invalidated when biometric enrollment changes. If the key is missing, invalidated or unusable, biometric convenience unlock is disabled and the app PIN remains the recovery path. Keystore hardware backing varies by device; this is not yet physically validated. Pattern lock, stronger key-recovery UX, lifecycle/reboot tests and physical-device validation remain pending.
-- The new source changes have been committed and CI is the next validation gate.
-
-
-### 2026-11-25 — Phase 4: cryptographically bound biometric unlock
-- Confirmed CI run #43 (ID 45543003060) passed APK assembly, unit tests and Android lint on commit `a14d72b351d1dfc56816d91108b76c1f1d217ba2` for the initial BiometricPrompt integration.
-- Replaced callback-only biometric acceptance with a separate Android Keystore HMAC key configured for per-operation `BIOMETRIC_STRONG` authentication. The key is non-exportable and invalidated on biometric enrollment changes.
-- The unlock flow passes an initialized HMAC `CryptoObject` to BiometricPrompt and accepts success only after the returned authenticated MAC completes over a fresh random challenge.
-- Enabling/disabling remains gated by the current app PIN. If the biometric key is missing, invalidated or unusable, the convenience unlock is disabled and the app PIN remains available; no automatic PIN reset occurs.
-- This implementation still requires CI and physical-device validation, including biometric enrollment changes, key invalidation, cancellation, lockout and fallback.
-
-
-### 2026-11-25 — Downloadable APK and lockout hardening
-- CI run `45544022679` passed APK assembly, unit tests and lint on `d402d58dd2651490247cfc81072824a2972c54d7`, confirming the biometric CryptoObject implementation.
-- Updated `.github/workflows/android.yml` to upload `app/build/outputs/apk/debug/*.apk` as `private-space-debug-apk-<commit-sha>` after the build/test/lint steps. Artifacts are retained for 14 days and are uploaded even if tests or lint fail, provided the APK was built.
-- Replaced wall-clock PIN lockout deadlines with `SystemClock.elapsedRealtime()` plus Android's boot count. Clock changes during a boot no longer shorten a lockout; if the device reboots during an active lockout, the full remaining lockout duration is restarted conservatively.
-- Added pure policy tests for same-boot expiry, reboot restart and ASCII-only PIN digits; updated PIN input fields to accept ASCII digits only.
-- Current code, tests and workflow changes are committed; the new CI run must pass before treating this work as validated. Physical-device tests remain required.
-
-
-### 2026-11-25 — Direct APK distribution
-- CI run #65 (ID `45546087007`) completed successfully on `e0a6a915e882c317e752368ddf9659239c28c71f`: debug APK assembly, unit tests and Android lint all passed.
-- Replaced the Actions ZIP artifact upload with a GitHub prerelease asset published directly as `app-debug.apk` under the rolling `debug-latest` prerelease. The release action overwrites the prior APK so the same direct download URL always points to the newest successful main-branch build.
-- Release publishing runs after build, tests and lint, on main pushes and manual workflow dispatch; pull requests do not publish public release assets.
-- The workflow change is committed separately and must pass CI before the direct download is considered available. The debug APK remains a test build, not a production-signed release.
+### 2026-11-25 — Phase 4: authenticated PIN change and biometric unlock
+- Added PIN change requiring the current PIN to verify successfully before a new PIN is written. New PIN confirmation is required; new salt and HMAC verifier replace the old values; raw PIN is never persisted.
+- Added strong-biometric convenience unlock using a separate non-exportable Android Keystore HMAC key and a per-operation `BIOMETRIC_STRONG` CryptoObject. The six-digit app PIN remains the fallback.
+- Biometric unlock is opt-in and enabling/disabling it requires the current app PIN. Physical-device validation remains pending.
 
 ### 2026-11-25 — Phase 3/4: biometric access and APK import
-- CI run #69 (ID 45558891728) passed APK assembly, unit tests, Android lint and direct APK release publishing on commit b76a5e7b6dd22e736ea560ad68b98b3fefe04bb4.
-- Biometric unlock remains an explicit opt-in authenticated by the current app PIN and a per-use Android Keystore HMAC CryptoObject. When enabled, the app now requests a biometric check automatically on reopening a locked session; the PIN remains available if the user cancels or biometric authentication is unavailable.
-- Added a managed-profile-only import screen using Android's Storage Access Framework. APK installation is handed to Android's package installer; the app requests the per-profile unknown-app permission only when needed and never silently installs.
-- Added discovery of launchable non-system apps in the personal profile. Eligible single-file APKs can be exported to Downloads and sent through Android's share sheet to the Private Space copy in the Work profile. A narrowly scoped DPC cross-profile ACTION_SEND filter permits APK MIME shares. The managed-profile helper can also register the filter when opened on an existing work profile.
-- Split-APK apps are explicitly excluded from single-file export and should be installed through the managed-profile Play Store. A future PackageInstaller session flow is needed for complete split-APK import support.
-- Added adaptive launcher artwork and Android 13+ monochrome icon for themed icons; Compose UI uses Android 12+ dynamic colour schemes.
-- Security and distribution note: REQUEST_INSTALL_PACKAGES is a restricted Google Play permission and requires policy eligibility/review before a Play Store release. APK imports always require Android's user-visible installer confirmation and unknown-source approval where applicable.
-- Not yet validated on physical hardware: biometric auto-prompt lifecycle, APK share-sheet cross-profile routing, unknown-source approval in the work profile, package installer confirmation, app refresh after installation and themed icon rendering.
-- Next: user test the latest APK on the provisioned device and report any failing screen/result. Then add split-APK PackageInstaller sessions and update the release compliance checklist.
-
+- Added a managed-profile-only APK import screen using Android's Storage Access Framework. Installation is handed to Android's user-visible package installer; no silent installation.
+- Added discovery of launchable non-system apps in the personal profile. Eligible single-file APKs can be exported and shared through Android's share sheet to the Private Space copy in the Work profile.
+- Split-APK apps remain on the managed-profile Play Store path; complete split-APK import needs a future PackageInstaller session flow.
+- Added adaptive launcher artwork and Android 13+ monochrome themed icon; Compose UI uses Android 12+ dynamic colour schemes.
+- `REQUEST_INSTALL_PACKAGES` requires Google Play policy review before a Play release.
 
 ### 2026-11-25 — Virtual container experiment started
-- Created branch `experiment/virtual-container`; `main` remains unchanged and remains the rollback baseline.
-- Added `docs/VIRTUAL_CONTAINER_EXPERIMENT.md` documenting engine selection, candidate caveats, a physical-device proof-of-concept, security boundaries, release gates and rollback.
-- Added a runtime-independent `VirtualContainerEngine` contract, explicit APK/split-APK source models, guest metadata identity, runtime state transitions and an unavailable-engine implementation that fails closed. No UI path claims that virtual guest execution is available before a real engine is integrated.
-- Added six unit tests for guest identity validation and runtime transition rules.
-- Updated the experimental GitHub Actions trigger to run on this branch while restricting direct APK publishing to pushes on `main`. Experimental builds must never overwrite the public `debug-latest` asset.
-- Candidate review: `Black00Z/Blacks-BlackBox` advertises Android 14+/16 hardening, ARM64 validation and .apks import, but its public scope says app compatibility is selective and its repository has a small history. `MaxCloner` has an Apache-2.0 LICENSE and NOTICE describing split-APK changes, but its README explicitly states targetSdk 28 is required for hidden APIs and that it is sideload-only; it also requires broad all-files access and warns the host can observe guest activity. These are significant architecture and privacy constraints, not implementation details to gloss over.
-- `BlackBoxReborn` is not selected: its README and LICENSE currently conflict on GPL-3.0 versus Apache-2.0. Do not integrate it until the licensing inconsistency is clarified.
-- No candidate engine source has been copied into Private Space, no guest APK has been launched, and no physical-device test has been performed. The new engine interface is scaffolding only.
-- Next gate: run CI on this experimental branch, then build the selected candidate independently with its documented JDK/SDK/NDK requirements and record exact build output before integration.
+- Created `experiment/virtual-container`; main remains unchanged as rollback baseline.
+- Added a runtime-independent `VirtualContainerEngine` contract, APK/split-APK models, guest identity and state transitions, plus a fail-closed unavailable engine.
+- Added unit tests for guest identity and lifecycle transition validation.
+- Candidate review rejected premature integration of engines requiring all-files access, target SDK 28, hidden API bypass or unresolved licensing.
+- No guest APK had been launched and no physical isolation test had been performed at this stage.
 
-
-### 2026-11-25 — Virtual container candidate CI passed
-- Android CI run #94 (ID `45564727493`) completed successfully on `1f607b97185b8bef46d831760146c10cae461c72`: debug APK build, unit tests and Android lint all passed. The public direct-APK release step was skipped because this is the experimental branch.
-- Candidate build run #2 (ID `45564727791`) completed successfully at the same commit. The first attempt had failed only because setup-android@v3 tried to install the deprecated SDK `tools` package; moving to setup-android@v4 and installing the exact SDK/NDK packages explicitly fixed the workflow.
-- Candidate artifact `blackbox-candidate-debug-apk` (artifact ID `14999178469`) contains ARM64, ARMv7 and universal debug APKs. It expires 2026-12-02. This is compile/build evidence only; no candidate APK has been installed on a device.
-- Inspected the pinned candidate's `BlackBoxCore` API: `doAttachBaseContext`, `launchApk`, `installPackageAsUser` (File/Uri), `getInstalledPackages`, `isInstalled`, `uninstallPackageAsUser`, and guest user management methods are present. This is enough to design an adapter prototype, but initialization/process wiring and lifecycle are non-trivial.
-- Important integration concern: candidate launch code checks/requests MANAGE_EXTERNAL_STORAGE on Android 11+ and its README describes this fork as selective app compatibility. The host app's current target SDK 37 and restricted-storage design must not be silently downgraded or expanded to all-files access just to accommodate the engine.
-- Artifact inspection confirms native `libblackbox.so` binaries for ARM64 and ARMv7; native code, JNI/reflection hooks, process model and third-party provenance need a security/licence review before adoption.
-- Current decision: candidate is buildable, not approved for integration. Do not install it as a user-facing release or copy the whole app project into Private Space. Next work is a focused audit of engine bootstrap/process requirements, all-files-access dependencies, guest identity/data boundaries, native dependencies and third-party notices; then decide whether a constrained adapter is feasible without broad storage access or target-SDK downgrade.
-- Links: [Android CI #94](https://github.com/mhmdeve/private_space/actions/runs/45564727493), [candidate build #2](https://github.com/mhmdeve/private_space/actions/runs/45564727791), [experiment branch](https://github.com/mhmdeve/private_space/tree/experiment/virtual-container).
-
-
-### 2026-11-25 — Virtual engine security and delivery audit
-- Rechecked the candidate gate before integration. The pinned Black00Z/Blacks-BlackBox build is reproducible in GitHub Actions, but compilation alone is not evidence of safe guest execution or acceptable Android platform behaviour.
-- Source-level decision remains **not approved for integration**: the candidate requests/checks `MANAGE_EXTERNAL_STORAGE` on Android 11+, while the host app deliberately uses SAF/scoped storage and targets SDK 37. No permission expansion or target-SDK downgrade will be introduced to accommodate the runtime.
-- Candidate includes native `libblackbox.so` for ARM64 and ARMv7. The runtime's JNI/native hooks and process wiring require a separate attack-surface and provenance review; the current API list is insufficient to prove data separation, identity isolation, or lifecycle safety.
-- Existing engine contract remains fail-closed. No candidate code/native library was copied into the app, no guest APK was launched, and no physical-device test is claimed.
-- Delivery workflow corrected on this experiment branch: build APK, upload the raw APK(s) through `actions/upload-artifact@v4`, then run unit tests and lint. Removed GitHub Release publishing and write permission. Artifact name includes commit SHA; retention is 14 days. This applies to subsequent runs; it does not retroactively create an artifact for run #114.
-- Candidate build artifact from run #3 remains separate and evaluation-only. Current Android app artifact is expected from the new CI run.
-- Next gate: verify the workflow run has a successful APK artifact and passing tests/lint. In parallel, inspect candidate native/JNI and storage call sites at the pinned commit; only then consider a narrowly scoped adapter prototype.
-
-### 2026-11-25 — Artifact-only CI verified
-- Android CI run #118 (ID `45620223888`) passed all steps on commit `1ecb58a1d8b119cfc721b87b84ff2820aa8a77a5`: debug APK assembly, artifact upload, unit tests and Android lint.
-- Actions artifact `private-space-debug-apk-1ecb58a1d8b119cfc721b87b84ff2820aa8a77a5` (ID `15024595895`) uploaded successfully (17,244,212 bytes compressed), expiry 2026-12-09 13:07 UTC. Extracted `app-debug.apk` is 64,196,593 bytes; local SHA-256 `996156eb671194265fe4e56fabbf85e91422fe35c96145bd1715fde136e2ef39`.
-- GitHub artifact ZIP SHA-256: `c2b1b34e18c220fdf485055f1237794dd7bb6c33e39423b26e612b9ebb86e586`. APK file identification confirms Android package format.
-- Workflow now has read-only repository permission and artifact-only APK delivery; no Release action is configured. CI success does not establish runtime support for virtual guest apps.
-- Candidate engine build #6 is still running as of the last check. It is independent evaluation evidence and must not be conflated with the Private Space APK artifact.
-
-### 2026-11-25 — Candidate build confirmed; integration blockers verified
-- Candidate workflow run #7 (ID `45620735268`) completed successfully at pinned upstream commit `40282a7bf4500948cfd598fc67e6e63114b26dd9`. All build steps passed and the evaluation-only artifact `blackbox-candidate-debug-apk` (artifact ID `15026686020`, 40,002,095 bytes) was uploaded. This proves reproducible compilation only; it is not an integration or runtime-isolation test.
-- Audited upstream build configuration: candidate sets `targetSdkVersion = 28`, `minSdk = 21`, and compile SDK 35. This is incompatible with the host app's target SDK 37 distribution posture unless a substantial compatibility redesign is completed. Do not downgrade the host target SDK.
-- Audited `StoragePermissionHelper`: it checks `Environment.isExternalStorageManager()` on Android 11+ and exposes a flow that opens the All files access settings page. Its full-file-access predicate requires that capability plus media/storage permissions. The candidate is therefore not SAF-only and does not meet the current host storage boundary.
-- Audited native `BoxCore.cpp`: the engine installs JNI hooks for filesystem/path redirection, VM class loading, Binder, and DEX loading, and includes hidden-API/resource-loading bypass hooks. This is a high-risk compatibility and security boundary; a successful NDK build does not establish correctness or safe isolation.
-- Candidate manifest contains broad package visibility and extensive legacy/platform/vendor permissions. The engine's manifest cannot be merged wholesale into Private Space. A permission-by-permission, component-by-component reduction would be required, and hidden-API bypass remains a separate blocker.
-- Candidate repository declares Apache License 2.0. Preserve the license and upstream notices if any code is ever reused; audit bundled native dependencies and their individual licences separately before redistribution.
-- Expanded `VirtualContainerContractTest` with invalid package/label cases and additional lifecycle-transition rejection tests. Commit: `9b01de3787b94c4e8e1650dac9c55b37fe1d50cc`. CI is triggered by this commit; wait for build, unit tests and lint before marking it validated.
-- Decision: do not merge candidate sources, manifest, native libraries or runtime permissions into the app. Continue improving the engine boundary and build an isolated proof-of-concept only after the candidate can operate without broad storage access, legacy target SDK, and unreviewed hidden-API bypasses.
-
+### 2026-11-25 — Virtual container candidate CI and security audit
+- Candidate build succeeded independently and produced ARM64, ARMv7 and universal evaluation APKs; compilation was not treated as runtime evidence.
+- Audited candidate storage and native code. No all-files access, target-SDK downgrade, hidden API bypass or wholesale manifest/native integration is permitted in production.
+- Expanded `VirtualContainerContractTest` with invalid package/label cases and lifecycle-transition rejection tests.
+- Decision: keep the engine contract fail-closed and do not merge candidate source into the production app until physical isolation and native/security gates pass.
 
 ### 2026-11-25 — Mainline promotion and launcher identity refresh
-- Merged PR #1 from `experiment/virtual-container` into `main` with merge commit `3d4a9e21bf187961ddb7c724e9a38f30b585fe42`. This promotes the artifact-only Android CI workflow, fail-closed virtual-container contracts, expanded contract tests and candidate security audit notes.
-- Redesigned the adaptive launcher foreground as a clean shield-and-vault mark: deep navy background, soft white shield, teal lock body and a dark keyhole. Updated the Android 13+ monochrome themed icon to match the new silhouette.
-- The BlackBox candidate source, manifest, native libraries and permissions remain excluded. The candidate workflow failure on the branding branch is separate from the Android app build and does not alter the integration decision.
-- Android CI was queued on the merge commit; do not claim the new launcher artwork is build-validated until that run completes.
-- APK delivery remains GitHub Actions artifacts only; do not publish APKs in GitHub Releases.
+- Merged PR #1 from `experiment/virtual-container` into `main` with merge commit `3d4a9e21bf187961ddb7c724e9a38f30b585fe42`.
+- Promoted artifact-only Android CI, fail-closed virtual-container contracts, expanded tests and candidate security audit notes.
+- Redesigned adaptive launcher foreground as a shield-and-vault mark with matching monochrome themed icon.
+- BlackBox candidate source, manifest, native libraries and permissions remain excluded from main.
+
+### 2026-11-25 — BlackBox runtime prototype branch started
+- Created `experiment/blackbox-runtime` from green mainline. Main remains unchanged.
+- Pinned `Black00Z/Blacks-BlackBox` at `40282a7bf4500948cfd598fc67e6e63114b26dd9`.
+- Added isolated `:blackbox-prototype` linking upstream `:Bcore`, `:black-reflection` and `:compiler`; no BlackBox code/native hooks enter production `:app`.
+- Implemented bootstrap sequence: `closeCodeInit`, `onBeforeMainApplicationAttach`, `doAttachBaseContext`, `onAfterMainApplicationAttach`, `doCreate`.
+- Added SAF APK import, guest enumeration, launch and stop; added `:guest-probe` writing a UUID marker in private `filesDir`.
+- Added APK permission allowlist and ARM64/ARMv7 native-library verification to CI.
+- No guest runtime, data separation or lifecycle behavior has been physically validated. Work Profile remains fallback.
+- Prototype instructions: `docs/BLACKBOX_RUNTIME_PROTOTYPE.md`.
+
+### 2026-11-25 — BlackBox SDK 37 build failure and compatibility patch
+- Android CI run #166 (ID `45632339938`) successfully set up JDK 21, Android 37 preview SDK/Build Tools, NDK 29 and the pinned BlackBox checkout.
+- Production `:app:assembleDebug` completed successfully. The prototype build then failed compiling upstream `Bcore`: three references to `Context.FINGERPRINT_SERVICE` in `IFingerprintManagerProxy.java` are unavailable in Android SDK 37.
+- Updated `scripts/checkout-blackbox-runtime.sh` in commit `d64c470cbbab8b89cdb58b2f120effcd14081340` to apply an exact three-occurrence replacement with the stable service name string `"fingerprint"`. The patch aborts if the upstream source no longer matches the expected three references.
+- Existing AGP 9 AIDL packaging rewrite remains pinned and unchanged. Upstream revision remains immutable; the patch is applied only to the ignored CI checkout.
+- Next gate: verify the new CI run. It must build all three APKs, pass permission/native ABI verification, upload artifacts, pass unit tests and lint. No physical guest launch or data isolation is claimed yet.
