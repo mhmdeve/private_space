@@ -4,10 +4,25 @@ set -euo pipefail
 apk="${1:-blackbox-prototype/build/outputs/apk/debug/blackbox-prototype-debug.apk}"
 [[ -f "$apk" ]] || { echo "Prototype APK not found: $apk" >&2; exit 1; }
 
+# Android SDK setup installs build-tools but does not add their directory to PATH.
+sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+aapt=""
+if [[ -n "$sdk_root" ]]; then
+  for candidate in "$sdk_root"/build-tools/*/aapt; do
+    if [[ -x "$candidate" ]]; then
+      aapt="$candidate"
+    fi
+  done
+fi
+if [[ -z "$aapt" ]]; then
+  aapt="$(command -v aapt || true)"
+fi
+[[ -n "$aapt" ]] || { echo "aapt not found in Android SDK build-tools or PATH" >&2; exit 1; }
+
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-aapt dump permissions "$apk" > "$tmp"
+"$aapt" dump permissions "$apk" > "$tmp"
 
 python3 - "$tmp" <<'PY'
 import re
