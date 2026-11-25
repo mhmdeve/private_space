@@ -35,7 +35,7 @@ internal class ManagedProfileProvisioner(context: Context) {
         return Intent(DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE).apply {
             putExtra(
                 DevicePolicyManager.EXTRA_PROVISIONING_DEVICE_ADMIN_COMPONENT_NAME,
-                admin.flattenToString()
+                admin
             )
         }
     }
