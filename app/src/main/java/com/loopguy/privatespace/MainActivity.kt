@@ -16,6 +16,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -338,17 +343,30 @@ private val Mint = Color(0xFF167D68)
 
 @Composable
 private fun PrivateSpaceTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
+    val context = LocalContext.current
+    val darkTheme = isSystemInDarkTheme()
+    val colorScheme = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme ->
+            dynamicDarkColorScheme(context)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            dynamicLightColorScheme(context)
+        darkTheme -> darkColorScheme(
+            primary = Color(0xFFBDB4FF),
+            secondary = Color(0xFF80D6C1),
+            background = Color(0xFF171622),
+            surface = Color(0xFF242333),
+            onSurface = Color(0xFFF0EFF8)
+        )
+        else -> lightColorScheme(
             primary = Violet,
             onPrimary = Color.White,
             secondary = Mint,
             background = Canvas,
             surface = Color.White,
             onSurface = Ink
-        ),
-        content = content
-    )
+        )
+    }
+    MaterialTheme(colorScheme = colorScheme, content = content)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
