@@ -11,3 +11,4 @@ captures/
 *.jks
 *.keystore
 secrets.properties
+third_party/Blacks-BlackBox/
