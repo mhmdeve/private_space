@@ -50,7 +50,7 @@ jobs:
             :guest-probe:assembleDebug
 
       - name: Verify app permissions and native ABIs
-        run: bash scripts/verify-blackbox-prototype-apk.sh app/build/outputs/apk/debug/app-debug.apk
+        run: bash scripts/verify-virtual-runtime-apk.sh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK artifacts
         if: success()
