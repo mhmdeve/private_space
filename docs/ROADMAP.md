@@ -43,11 +43,17 @@ Exit: user can provision on supported test devices; unsupported devices never se
 Exit: independent work-profile app copy is installed and launches.
 
 ## Phase 4 — App lock
-- PIN and pattern setup/change.
-- Reviewed KDF and Keystore-backed security design.
-- BiometricPrompt and device credential fallback.
-- Relock policy and attempt throttling.
-- Test missing biometrics, lockout, process recreation and reboot.
+- [x] Six-digit PIN setup and confirmation.
+- [x] Android Keystore HMAC-SHA-256 verifier with random salt; never persist raw PIN.
+- [x] Constant-time verifier comparison.
+- [x] Failed-attempt throttling: five failures trigger 30 seconds, exponential backoff capped at 15 minutes.
+- [x] Dedicated PIN unlock screen and relock on activity stop.
+- [x] Unit tests for PIN validation and lockout schedule.
+- [ ] PIN change and secure recovery when Keystore key is invalidated.
+- [ ] Pattern setup/change.
+- [ ] BiometricPrompt and device credential fallback.
+- [ ] Test missing biometrics, lockout, process recreation and reboot.
+- [ ] Validate lock/relock lifecycle on physical devices.
 Exit: documented, tested launcher gate with accurate boundary claims.
 
 ## Phase 5 — Screen recording
