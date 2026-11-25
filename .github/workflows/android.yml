@@ -49,6 +49,9 @@ jobs:
             :blackbox-prototype:assembleDebug \
             :guest-probe:assembleDebug
 
+      - name: Verify prototype APK permissions and native ABIs
+        run: bash scripts/verify-blackbox-prototype-apk.sh
+
       - name: Upload APK artifacts
         if: success()
         uses: actions/upload-artifact@v4
