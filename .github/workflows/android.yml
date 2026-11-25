@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'experiment/virtual-container']
   pull_request:
   workflow_dispatch:
 
@@ -35,7 +35,7 @@ jobs:
       - name: Run Android lint
         run: gradle --no-daemon :app:lintDebug
       - name: Publish direct APK download
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: debug-latest
