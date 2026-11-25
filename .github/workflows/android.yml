@@ -30,3 +30,11 @@ jobs:
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Run Android lint
         run: gradle --no-daemon :app:lintDebug
+      - name: Upload debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-space-debug-apk-${{ github.sha }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 14
