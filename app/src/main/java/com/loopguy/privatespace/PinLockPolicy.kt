@@ -13,6 +13,23 @@ internal object PinLockPolicy {
         return (BASE_LOCKOUT_MS * multiplier).coerceAtMost(MAX_LOCKOUT_MS)
     }
 
+    fun lockoutRemainingMs(
+        storedDeadlineElapsedMs: Long,
+        storedDurationMs: Long,
+        storedBootCount: Int,
+        currentElapsedMs: Long,
+        currentBootCount: Int
+    ): Long {
+        if (storedDurationMs <= 0L) return 0L
+        return if (storedBootCount == currentBootCount) {
+            (storedDeadlineElapsedMs - currentElapsedMs).coerceAtLeast(0L)
+        } else {
+            // Monotonic elapsed time resets at reboot. Conservatively restart the
+            // active lockout rather than allowing a wall-clock change to bypass it.
+            storedDurationMs
+        }
+    }
+
     fun isValidPin(pin: String): Boolean =
-        pin.length == PIN_LENGTH && pin.all(Char::isDigit)
+        pin.length == PIN_LENGTH && pin.all { it in '0'..'9' }
 }
