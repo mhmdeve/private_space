@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -58,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -314,7 +316,15 @@ private fun ColumnScope.SpaceHome(
                             Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFEAE7FF)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.Apps, contentDescription = null, tint = Violet)
+                            if (app.icon != null) {
+                                Image(
+                                    bitmap = app.icon.asImageBitmap(),
+                                    contentDescription = app.label,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(Icons.Rounded.Apps, contentDescription = app.label, tint = Violet)
+                            }
                         }
                         Text(app.label, style = MaterialTheme.typography.labelLarge, maxLines = 2)
                         Button(onClick = { onLaunchApp(app) }) { Text("Open") }
@@ -389,6 +399,20 @@ private fun AddAppsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
+                                    if (app.icon != null) {
+                                        Image(
+                                            bitmap = app.icon.asImageBitmap(),
+                                            contentDescription = app.label,
+                                            modifier = Modifier.size(36.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Rounded.Apps,
+                                            contentDescription = app.label,
+                                            tint = Violet,
+                                            modifier = Modifier.size(36.dp)
+                                        )
+                                    }
                                     Column(Modifier.weight(1f)) {
                                         Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                         Text(app.packageName, style = MaterialTheme.typography.labelSmall)
