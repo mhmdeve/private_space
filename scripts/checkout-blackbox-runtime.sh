@@ -18,8 +18,10 @@ fi
 
 echo "Checked out pinned Blacks-BlackBox source: $actual"
 
-# The upstream script uses the pre-AGP-9 Groovy method-call form. AGP 9 exposes
-# aidlPackagedList as a LibraryExtension collection property instead.
+# Apply narrowly scoped compatibility rewrites for the pinned upstream source.
+# AGP 9 exposes aidlPackagedList as a LibraryExtension collection property.
+# Android SDK 37 no longer exposes Context.FINGERPRINT_SERVICE; the stable
+# framework service name remains "fingerprint".
 python3 - <<'PY'
 from pathlib import Path
 
@@ -36,6 +38,18 @@ for old, new in replacements.items():
         raise SystemExit(f"Expected upstream AGP compatibility line not found: {old}")
     source = source.replace(old, new)
 build_file.write_text(source)
+
+fingerprint_file = Path(
+    "third_party/Blacks-BlackBox/Bcore/src/main/java/top/niunaijun/blackbox/fake/service/IFingerprintManagerProxy.java"
+)
+source = fingerprint_file.read_text()
+old = "Context.FINGERPRINT_SERVICE"
+count = source.count(old)
+if count != 3:
+    raise SystemExit(
+        f"Expected exactly 3 Android 37 fingerprint service references, found {count}"
+    )
+fingerprint_file.write_text(source.replace(old, '"fingerprint"'))
 PY
 
 mkdir -p blackbox-prototype/src/main/assets/third_party
