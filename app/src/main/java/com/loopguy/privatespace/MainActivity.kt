@@ -2,7 +2,12 @@ package com.loopguy.privatespace
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.UserManager
+import android.provider.Settings
 import androidx.fragment.app.FragmentActivity
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -73,7 +78,13 @@ import androidx.compose.ui.unit.dp
 
 class MainActivity : FragmentActivity() {
     private val profileRepository by lazy { ManagedProfileRepository(this) }
+    private val personalAppRepository by lazy { PersonalAppRepository(this) }
     private val pinLockRepository by lazy { PinLockRepository(this) }
+    private var personalApps by mutableStateOf<List<PersonalAppEntry>>(emptyList())
+    private var personalAppMessage by mutableStateOf<String?>(null)
+    private var workImportMessage by mutableStateOf<String?>(null)
+    private var pendingApkUri: Uri? = null
+    private var biometricPromptRequested = false
     private var isUnlocked by mutableStateOf(true)
     private var biometricEnabled by mutableStateOf(false)
     private var biometricAvailable by mutableStateOf(false)
@@ -93,12 +104,52 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
-        profileStatus = profileRepository.getState()
-        managedApps = profileRepository.getLaunchableApps()
+        val isManagedProfile = getSystemService(UserManager::class.java).isManagedProfile
+        if (isManagedProfile) {
+            val pending = pendingApkUri
+            if (pending != null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls())) {
+                pendingApkUri = null
+                launchApkInstaller(pending)
+            }
+        } else {
+            profileStatus = profileRepository.getState()
+            managedApps = profileRepository.getLaunchableApps()
+            personalApps = personalAppRepository.getLaunchablePersonalApps()
+        }
         biometricEnabled = pinLockRepository.isBiometricEnabled()
         biometricAvailable = BiometricManager.from(this).canAuthenticate(
             BiometricManager.Authenticators.BIOMETRIC_STRONG
         ) == BiometricManager.BIOMETRIC_SUCCESS
+        if (!isManagedProfile && !isUnlocked && biometricEnabled && biometricAvailable && !biometricPromptRequested) {
+            biometricPromptRequested = true
+            window.decorView.post { requestBiometricUnlock() }
+        }
+    }
+
+    private fun installApkFromUri(uri: Uri) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            pendingApkUri = uri
+            workImportMessage = "Allow Private Space to install APKs on the next Android screen, then return here."
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        launchApkInstaller(uri)
+    }
+
+    private fun launchApkInstaller(uri: Uri) {
+        try {
+            val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                data = uri
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                putExtra(Intent.EXTRA_RETURN_RESULT, true)
+            }
+            startActivity(installIntent)
+            workImportMessage = "Android's installer has opened. Review the package details and confirm installation."
+        } catch (_: ActivityNotFoundException) {
+            workImportMessage = "No package installer is available in this managed profile."
+        } catch (_: SecurityException) {
+            workImportMessage = "Android blocked APK installation. Check the unknown-app installation permission for this profile."
+        }
     }
 
     private fun requestBiometricUnlock() {
@@ -111,6 +162,7 @@ class MainActivity : FragmentActivity() {
             return
         }
         biometricMessage = null
+        biometricPromptRequested = true
         val biometricMac = pinLockRepository.createBiometricMac()
         if (biometricMac == null) {
             pinLockRepository.disableBiometricAfterKeyFailure()
@@ -129,6 +181,7 @@ class MainActivity : FragmentActivity() {
                         pinLockRepository.completeBiometricAuthentication(authenticatedMac)
                     ) {
                         biometricMessage = null
+                        biometricPromptRequested = false
                         isUnlocked = true
                     } else {
                         pinLockRepository.disableBiometricAfterKeyFailure()
@@ -144,6 +197,7 @@ class MainActivity : FragmentActivity() {
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
+                    biometricPromptRequested = false
                     biometricMessage = "Biometric authentication ended. Use your app PIN if needed."
                 }
             }
@@ -161,8 +215,15 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         isUnlocked = !pinLockRepository.isConfigured()
         val provisioner = ManagedProfileProvisioner(this)
+        val isManagedProfile = getSystemService(UserManager::class.java).isManagedProfile
         setContent {
             PrivateSpaceTheme {
+                if (isManagedProfile) {
+                    WorkProfileImportScreen(
+                        message = workImportMessage,
+                        onChooseApk = { uri -> installApkFromUri(uri) }
+                    )
+                } else {
                 val launcher = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartActivityForResult()
                 ) { result ->
@@ -232,6 +293,24 @@ class MainActivity : FragmentActivity() {
                         }
                     },
                     provisioningMessage = provisioningMessage,
+                    personalApps = personalApps,
+                    personalAppMessage = personalAppMessage,
+                    onExportPersonalApp = { app ->
+                        personalAppMessage = try {
+                            personalAppRepository.exportApk(app)
+                            "Exported ${app.label} APK to Downloads/PrivateSpace. Open the importer in your work profile and select the APK."
+                        } catch (error: Exception) {
+                            error.message ?: "Could not export this app's APK."
+                        }
+                    },
+                    onOpenWorkProfileImporter = {
+                        personalAppMessage = try {
+                            if (profileRepository.openPrivateSpaceManager()) null
+                            else "The managed-profile helper is unavailable or the profile is paused."
+                        } catch (error: Exception) {
+                            error.message ?: "Could not open the importer in the managed profile."
+                        }
+                    },
                     onStartProvisioning = {
                         if (provisioner.checkReadiness() == ProvisioningState.READY) {
                             try {
@@ -246,6 +325,7 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 )
+                }
             }
         }
     }
@@ -291,7 +371,11 @@ private fun PrivateSpaceApp(
     onOpenManagedPlayStore: () -> Unit,
     onLaunchApp: (ManagedAppEntry) -> Unit,
     provisioningMessage: String?,
-    onStartProvisioning: () -> Unit
+    onStartProvisioning: () -> Unit,
+    personalApps: List<PersonalAppEntry>,
+    personalAppMessage: String?,
+    onExportPersonalApp: (PersonalAppEntry) -> Unit,
+    onOpenWorkProfileImporter: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     if (!isUnlocked) {
@@ -349,7 +433,11 @@ private fun PrivateSpaceApp(
                     onOpenManagedPlayStore = onOpenManagedPlayStore,
                     onLaunchApp = onLaunchApp,
                     provisioningMessage = provisioningMessage,
-                    onStartProvisioning = onStartProvisioning
+                    onStartProvisioning = onStartProvisioning,
+                    personalApps = personalApps,
+                    personalAppMessage = personalAppMessage,
+                    onExportPersonalApp = onExportPersonalApp,
+                    onOpenWorkProfileImporter = onOpenWorkProfileImporter
                 )
                 2 -> SecurityScreen(
                     pinLockRepository = pinLockRepository,
@@ -481,7 +569,11 @@ private fun AddAppsScreen(
     onOpenManagedPlayStore: () -> Unit,
     onLaunchApp: (ManagedAppEntry) -> Unit,
     provisioningMessage: String?,
-    onStartProvisioning: () -> Unit
+    onStartProvisioning: () -> Unit,
+    personalApps: List<PersonalAppEntry>,
+    personalAppMessage: String?,
+    onExportPersonalApp: (PersonalAppEntry) -> Unit,
+    onOpenWorkProfileImporter: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Add apps", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -581,6 +673,48 @@ private fun AddAppsScreen(
                         "A profile is already present or needs attention. Check the status above before attempting setup again.",
                         style = MaterialTheme.typography.bodySmall
                     )
+                }
+            }
+        }
+        if (profileStatus == ManagedProfileState.ACTIVE) {
+            Text("Import from your personal profile", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Export an APK from your personal app list, then install it from the managed-profile helper. App data and accounts are not copied.")
+            Button(onClick = onOpenWorkProfileImporter, modifier = Modifier.fillMaxWidth()) {
+                Text("Open importer in work profile")
+            }
+            if (personalAppMessage != null) {
+                Text(personalAppMessage, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+            }
+            if (personalApps.isEmpty()) {
+                Text("No launchable personal apps were found.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().height(300.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(personalApps) { app ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (app.icon != null) {
+                                Image(bitmap = app.icon.asImageBitmap(), contentDescription = app.label, modifier = Modifier.size(36.dp))
+                            } else {
+                                Icon(Icons.Rounded.Apps, contentDescription = app.label, tint = Violet)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(app.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (app.hasSplitApks) "Split APK — use work Play Store" else app.packageName,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            Button(onClick = { onExportPersonalApp(app) }, enabled = !app.hasSplitApks) {
+                                Text("Export APK")
+                            }
+                        }
+                    }
                 }
             }
         }
