@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
                             is PinCheckResult.Locked -> "Too many attempts. Try again in ${(result.remainingMs / 1000L).coerceAtLeast(1L)} seconds."
                             PinCheckResult.NotConfigured -> { isUnlocked = true; null }
                             PinCheckResult.KeyUnavailable -> "Secure PIN key is unavailable. Reconfigure the app lock from Security after resolving the device keystore issue."
+                            PinCheckResult.InvalidNewPin -> "The new PIN must contain exactly six digits."
                         }
                     },
                     pinLockRepository = pinLockRepository,
