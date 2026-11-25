@@ -41,7 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -407,7 +407,7 @@ private fun SecurityScreen(
         if (configured) {
             OutlinedTextField(
                 value = currentPin,
-                onValueChange = { currentPin = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+                onValueChange = { currentPin = it.filter { c -> c in '0'..'9' }.take(PinLockPolicy.PIN_LENGTH); message = null },
                 label = { Text("Current PIN") },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -446,9 +446,10 @@ private fun SecurityScreen(
                 error = result != PinCheckResult.Success
                 message = when (result) {
                     PinCheckResult.Success -> {
+                        val wasConfigured = configured
                         configured = true
-                        if (!pinLockRepository.isBiometricEnabled()) onPinCreated()
-                        "PIN ${if (configured) "saved" else "updated"} successfully."
+                        if (!wasConfigured) onPinCreated()
+                        if (wasConfigured) "PIN changed successfully." else "PIN lock enabled successfully."
                     }
                     PinCheckResult.Incorrect -> if (configured && newPin == confirmation) "Current PIN is incorrect." else "PINs do not match."
                     is PinCheckResult.Locked -> "Too many attempts. Try again in ${(result.remainingMs / 1000L).coerceAtLeast(1L)} seconds."
