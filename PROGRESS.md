@@ -8,8 +8,8 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 3 — Managed-profile app discovery and launcher
 - Last updated: 2026-11-24
-- Current build: CI run #25 passed APK assembly, unit tests and Android lint on `079f072c84597f5bad0c86bd60741bad787e75c2`. Real app-icon changes are newer and awaiting CI.
-- Last validated commit: `079f072c84597f5bad0c86bd60741bad787e75c2` (CI run #25 green).
+- Current build: CI run #28 has passed debug APK assembly, unit tests and Android lint on `e72ca5ef7771a73413942c8e5dc3315df9222d07` (workflow cleanup still finishing at last check).
+- Last validated commit: `e72ca5ef7771a73413942c8e5dc3315df9222d07` (CI run #28 build, tests and lint passed).
 - Latest implementation: managed-profile Play Store launch plus retrieval/rendering of real, user-badged app icons in both launcher views.
 - Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
 
@@ -33,7 +33,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - [x] GitHub Actions build/test workflow.
 - [x] Removed redundant Kotlin Android plugin for AGP built-in Kotlin.
 - [x] Removed obsolete `kotlinOptions` DSL under AGP built-in Kotlin.
-- [x] Green CI build, unit tests and lint (runs #15–#25; run #25 validated commit `079f072`).
+- [x] Green CI build, unit tests and lint (runs #15–#28; run #28 validated commit `e72ca5e`).
 - [ ] Add Gradle wrapper and validate a clean checkout.
 
 ## Toolchain decisions
@@ -54,7 +54,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Known blockers
 - Device/OEM/profile policy can prevent provisioning; validate on physical devices.
 - Work-profile app and Play Store availability varies.
-- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery, cross-profile app launch and managed Play Store launch are implemented. Real app-icon loading/rendering is now in source and awaiting CI; PIN/pattern/biometric lock and recording remain pending.
+- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery, cross-profile app launch, managed Play Store launch and real app-icon loading/rendering are implemented and CI-validated. PIN/pattern/biometric lock and recording remain pending.
 - CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
 - CI run #12 resolved AGP and dependencies but failed due to a missing `weight` import.
 - CI run #13 (ID 45403168773) failed because `androidx.compose.foundation.layout.weight` was imported as a top-level extension. The import was removed.
@@ -140,3 +140,12 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Extended `ManagedAppEntry` with a bitmap icon loaded from each `LauncherActivityInfo.getBadgedIcon(0)` in the managed profile. The conversion caps the largest dimension at 192 px and falls back safely if icon loading fails.
 - Updated the home launcher grid and Add apps list to render the app's actual profile-badged icon, retaining the generic icon fallback.
 - The icon changes are committed but still need a fresh CI run and physical-device rendering verification.
+
+
+### 2026-11-25 — Phase 3: app icon CI validation
+- CI run #26 (ID 45537066331) passed APK assembly and unit tests; its lint/cleanup was still running when checked.
+- CI run #27 (ID 45537079819) passed APK assembly, unit tests and Android lint for the real-icon implementation.
+- CI run #28 (ID 45537096116) passed APK assembly, unit tests and Android lint on the latest documentation-updated commit `e72ca5ef7771a73413942c8e5dc3315df9222d07`; workflow cleanup was still finishing at last check.
+- Real app icons now load through `LauncherActivityInfo.getBadgedIcon(0)`, are bounded to 192 px during bitmap conversion, and render in the launcher grid and Add apps list. A generic icon remains as a fallback.
+- Still required: physical-device validation of managed-profile icon retrieval and Play Store availability.
+- Next implementation phase: secure launcher authentication (PIN verifier protected by Android Keystore, throttling, and AndroidX BiometricPrompt), with clear disclosure that the launcher gate is not an OS-wide lock.
