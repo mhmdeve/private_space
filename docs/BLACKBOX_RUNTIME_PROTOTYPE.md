@@ -17,7 +17,7 @@ Run:
     bash scripts/checkout-blackbox-runtime.sh
     gradle --no-daemon :app:assembleDebug :blackbox-prototype:assembleDebug :guest-probe:assembleDebug
 
-The checkout is pinned and ignored by Git. The setup script copies the upstream Apache-2.0 LICENSE and README attribution into the prototype APK assets. CI fetches the same revision before configuring Gradle. It builds three separate APKs and uploads them as a GitHub Actions artifact only; no GitHub Release is published.
+The checkout is pinned and ignored by Git. The setup script applies a minimal AGP 9-compatible rewrite to the two upstream AIDL packaging declarations (preserving the same AAR AIDL list), then copies the upstream Apache-2.0 LICENSE and README attribution into the prototype APK assets. CI fetches the same revision before configuring Gradle. It builds three separate APKs and uploads them as a GitHub Actions artifact only; no GitHub Release is published.
 
 ## Prototype behavior
 
