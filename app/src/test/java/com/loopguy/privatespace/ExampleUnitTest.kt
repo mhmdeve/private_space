@@ -78,6 +78,7 @@ class PinLockPolicyTest {
         assertEquals(false, PinLockPolicy.isValidPin("12345"))
         assertEquals(false, PinLockPolicy.isValidPin("1234567"))
         assertEquals(false, PinLockPolicy.isValidPin("12ab56"))
+        assertEquals(false, PinLockPolicy.isValidPin("۱۲۳۴۵۶"))
     }
 
     @Test
@@ -90,5 +91,37 @@ class PinLockPolicyTest {
     fun lockoutBackoffIsCapped() {
         assertEquals(60_000L, PinLockPolicy.lockoutDurationMs(6))
         assertEquals(PinLockPolicy.MAX_LOCKOUT_MS, PinLockPolicy.lockoutDurationMs(20))
+    }
+
+    @Test
+    fun monotonicLockoutExpiresOnlyAfterElapsedDeadlineOnSameBoot() {
+        assertEquals(
+            12_000L,
+            PinLockPolicy.lockoutRemainingMs(
+                storedDeadlineElapsedMs = 42_000L,
+                storedDurationMs = 30_000L,
+                storedBootCount = 8,
+                currentElapsedMs = 30_000L,
+                currentBootCount = 8
+            )
+        )
+        assertEquals(
+            0L,
+            PinLockPolicy.lockoutRemainingMs(42_000L, 30_000L, 8, 43_000L, 8)
+        )
+    }
+
+    @Test
+    fun activeLockoutRestartsAfterReboot() {
+        assertEquals(
+            30_000L,
+            PinLockPolicy.lockoutRemainingMs(
+                storedDeadlineElapsedMs = 42_000L,
+                storedDurationMs = 30_000L,
+                storedBootCount = 8,
+                currentElapsedMs = 2_000L,
+                currentBootCount = 9
+            )
+        )
     }
 }
