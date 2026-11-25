@@ -853,7 +853,7 @@ private fun SecurityScreen(
 
                 if (configured) {
                     Text(
-                        if (biometricAvailable) "Strong biometric authentication is available on this device."
+                        if (biometricAvailable) "Strong biometric authentication is available. When enabled, Private Space prompts automatically when you reopen the locked app; you can also use the biometric button."
                         else "No enrolled strong biometric is currently available. You can continue using your PIN.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
