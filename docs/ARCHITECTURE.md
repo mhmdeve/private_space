@@ -8,7 +8,7 @@ Feature-detect managed user support and check provisioning eligibility. Provisio
 ### Critical distinction
 - Managed work profile: OS-level profile and app-data separation; primary architecture.
 - App-private vault: protects only data owned by Private Space; cannot isolate arbitrary third-party apps.
-- Virtualized app runner: out of scope for MVP; compatibility, security and Play-policy risks. Never represent it as equivalent to Android's profile sandbox.
+- Virtualized app runner: experimental alternative on `experiment/virtual-container`; not approved for production. Compatibility, security and distribution risks are substantial. Never represent it as equivalent to Android's profile sandbox.
 
 ## 2. Suggested source layout
 ```text
@@ -150,3 +150,19 @@ Log only coarse redacted diagnostics. Avoid package names and identifiers unless
 - [ ] Profile removal/data-loss warning validated.
 - [ ] Threat model covers lock bypass surfaces.
 - [ ] Google Play policy checked before submission.
+
+## 12. Experimental virtual-container architecture
+
+The `experiment/virtual-container` branch evaluates a guest-app runtime such as a maintained BlackBox-family engine. This is an alternative execution model, not an extension of the Android managed-profile security boundary.
+
+The Compose app and authentication layer must depend only on the `VirtualContainerEngine` contract. Engine-specific APIs, package-manager hooks, process stubs and native libraries must remain behind an adapter. The contract uses engine-owned guest IDs and must not expose virtual identities as Android `UserHandle` or kernel UIDs.
+
+Current implementation status:
+- Contract and explicit SAF APK/split-APK source types are present.
+- Guest metadata validation and a pure runtime transition policy are present.
+- The default unavailable adapter fails closed.
+- No real engine implementation is integrated.
+
+The engine must not be approved until it passes source/licence review, independent build validation, repeatable multi-instance data-separation tests, lifecycle/crash tests and physical-device compatibility tests. A userspace virtual container may share the host process identity, UID, permissions and filesystem authority; these properties must be measured and disclosed. App-private directory separation alone is not equivalent to an OS-enforced sandbox.
+
+Distribution is a gating architecture decision. Some BlackBox-derived runtimes rely on hidden APIs and a legacy target SDK. If a selected engine cannot operate under current Play requirements, the product must be treated as a sideload-only build unless a compliant alternative is engineered. Do not silently lower target SDK or broaden storage permissions to make a candidate work.
