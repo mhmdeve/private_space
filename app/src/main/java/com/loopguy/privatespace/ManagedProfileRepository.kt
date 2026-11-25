@@ -87,6 +87,17 @@ internal class ManagedProfileRepository(context: Context) {
         launcherApps.startMainActivity(app.componentName, profile, null, null)
     }
 
+    /** Launches this app's helper activity inside the managed profile. */
+    fun openPrivateSpaceManager(): Boolean {
+        val profile = findPrivateProfile() ?: return false
+        if (userManager.isQuietModeEnabled(profile)) return false
+        val managerActivity = launcherApps
+            .getActivityList(appContext.packageName, profile)
+            .firstOrNull() ?: return false
+        launcherApps.startMainActivity(managerActivity.componentName, profile, null, null)
+        return true
+    }
+
     /**
      * Opens the Play Store activity that belongs to the managed profile.
      * Installation remains an explicit action performed by the user in Play Store.
