@@ -57,10 +57,11 @@ public final class GuestProbeActivity extends Activity {
         String value = UUID.randomUUID().toString();
         try (FileWriter writer = new FileWriter(markerFile(), false)) {
             writer.write(value);
-            readMarker();
         } catch (Exception error) {
             markerView.setText("Could not write private marker: " + error.getMessage());
+            return;
         }
+        readMarker();
     }
 
     private void readMarker() {
