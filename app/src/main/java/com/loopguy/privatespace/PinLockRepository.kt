@@ -73,11 +73,13 @@ internal class PinLockRepository(context: Context) {
     }
 
     @Synchronized
-    fun createBiometricMac(): Mac? = try {
-        val key = loadBiometricKey() ?: return null
-        Mac.getInstance("HmacSHA256").apply { init(key) }
-    } catch (_: Exception) {
-        null
+    fun createBiometricMac(): Mac? {
+        return try {
+            val key = loadBiometricKey() ?: return null
+            Mac.getInstance("HmacSHA256").apply { init(key) }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun completeBiometricAuthentication(mac: Mac): Boolean = try {
