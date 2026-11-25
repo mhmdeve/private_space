@@ -8,9 +8,9 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 4 — PIN app lock
 - Last updated: 2026-11-25
-- Current build: CI run #37 passed debug APK assembly, unit tests and Android lint on `12ef424b0b3e6685c36f27b596488f85ac828348`; PIN-change implementation CI is running.
-- Last validated commit: `12ef424b0b3e6685c36f27b596488f85ac828348` (CI run #37 build, tests and lint passed).
-- Latest implementation: Keystore-backed six-digit PIN verifier, timed failed-attempt throttling, PIN setup/change UI and relocking on activity stop.
+- Current build: CI run `45544022679` passed debug APK assembly, unit tests and Android lint on `d402d58dd2651490247cfc81072824a2972c54d7`. New artifact and lockout changes are awaiting CI.
+- Last validated commit: `d402d58dd2651490247cfc81072824a2972c54d7` (CI run `45544022679`: APK build, unit tests and lint passed).
+- Latest implementation: Keystore-backed PIN and cryptographically bound biometric unlock; monotonic, reboot-aware lockout logic and downloadable debug APK artifact are now added but await CI.
 - Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
 
 ## Phase tracker
@@ -20,7 +20,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 | 1 | Android scaffold, dependencies, CI and app shell | Complete (CI green; wrapper remains) |
 | 2 | Managed-profile provisioning and lifecycle | In progress (CI green; physical-device validation pending) |
 | 3 | App discovery, add/import, launcher and Play Store routes | In progress |
-| 4 | PIN, pattern, biometric and secure storage | In progress (PIN setup/change, Keystore verifier and throttling implemented; latest CI pending) |
+| 4 | PIN, pattern, biometric and secure storage | In progress (PIN setup/change, Keystore verifier, biometric CryptoObject and reboot-aware lockout implemented; latest CI pending) |
 | 5 | Optional consent-based screen recording | Not started |
 | 6 | Settings, accessibility and UI polish | Not started |
 | 7 | Security, OEM compatibility and performance | Not started |
@@ -31,6 +31,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - [x] Kotlin, Compose and Material 3 scaffold.
 - [x] API 30 minimum SDK and app shell with Space/Add apps/Security/Settings.
 - [x] GitHub Actions build/test workflow.
+- [x] Upload debug APK from each workflow run as a downloadable artifact (14-day retention).
 - [x] Removed redundant Kotlin Android plugin for AGP built-in Kotlin.
 - [x] Removed obsolete `kotlinOptions` DSL under AGP built-in Kotlin.
 - [x] Green CI build, unit tests and lint (runs #15–#30; run #30 validated commit `3ecb34c`).
@@ -54,7 +55,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Known blockers
 - Device/OEM/profile policy can prevent provisioning; validate on physical devices.
 - Work-profile app and Play Store availability varies.
-- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery, cross-profile app launch, managed Play Store launch and real app-icon loading/rendering are implemented and CI-validated. PIN setup, verification, backoff, foreground relocking, authenticated PIN change and optional AndroidX BiometricPrompt unlock are implemented; pattern, secure key recovery, cryptographic biometric binding and device validation remain pending.
+- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery, cross-profile app launch, managed Play Store launch and real app-icon loading/rendering are implemented and CI-validated. PIN setup/change, Keystore verifier, foreground relocking, exponential throttling and CryptoObject-bound biometric unlock are implemented. Lockout now uses elapsed realtime and restarts the active window after reboot; ASCII-only PIN validation is enforced. Pattern lock, secure key recovery and physical-device validation remain pending.
 - CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
 - CI run #12 resolved AGP and dependencies but failed due to a missing `weight` import.
 - CI run #13 (ID 45403168773) failed because `androidx.compose.foundation.layout.weight` was imported as a top-level extension. The import was removed.
@@ -182,3 +183,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - The unlock flow passes an initialized HMAC `CryptoObject` to BiometricPrompt and accepts success only after the returned authenticated MAC completes over a fresh random challenge.
 - Enabling/disabling remains gated by the current app PIN. If the biometric key is missing, invalidated or unusable, the convenience unlock is disabled and the app PIN remains available; no automatic PIN reset occurs.
 - This implementation still requires CI and physical-device validation, including biometric enrollment changes, key invalidation, cancellation, lockout and fallback.
+
+
+### 2026-11-25 — Downloadable APK and lockout hardening
+- CI run `45544022679` passed APK assembly, unit tests and lint on `d402d58dd2651490247cfc81072824a2972c54d7`, confirming the biometric CryptoObject implementation.
+- Updated `.github/workflows/android.yml` to upload `app/build/outputs/apk/debug/*.apk` as `private-space-debug-apk-<commit-sha>` after the build/test/lint steps. Artifacts are retained for 14 days and are uploaded even if tests or lint fail, provided the APK was built.
+- Replaced wall-clock PIN lockout deadlines with `SystemClock.elapsedRealtime()` plus Android's boot count. Clock changes during a boot no longer shorten a lockout; if the device reboots during an active lockout, the full remaining lockout duration is restarted conservatively.
+- Added pure policy tests for same-boot expiry, reboot restart and ASCII-only PIN digits; updated PIN input fields to accept ASCII digits only.
+- Current code, tests and workflow changes are committed; the new CI run must pass before treating this work as validated. Physical-device tests remain required.
