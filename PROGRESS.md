@@ -5,13 +5,13 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Snapshot
 - Project: Private Space
 - Repository: https://github.com/mhmdeve/private_space
-- Branch: experiment/virtual-container (experimental; main remains unchanged)
-- Current phase: Virtual container feasibility and engine-boundary prototype
+- Branch: `main` is the release/development target; `experiment/virtual-container` is retained as a working branch until PR #1 is merged.
+- Current phase: Mainline promotion, visual identity refresh, then virtual-container feasibility and engine-boundary prototype.
 - Last updated: 2026-11-25
-- Current build: CI run #69 (45558891728) passed debug APK assembly, unit tests, Android lint and direct APK release publishing on b76a5e7b6dd22e736ea560ad68b98b3fefe04bb4.
-- Last validated implementation commit: b76a5e7b6dd22e736ea560ad68b98b3fefe04bb4 (CI run #69: APK build, unit tests, lint and direct APK publishing passed).
+- Current delivery: Debug APKs are uploaded as GitHub Actions artifacts only (14-day retention); no GitHub Release publishing.
+- Latest branch commit: `502a5e99f77725b6b5e5ace9d194e892f932d71b`; promotion PR #1 is open against `main`.
 - Latest implementation: automatic opt-in biometric unlock; user-approved APK import in managed profile; personal-app APK export/share for single-APK packages; adaptive themed icon and Android 12+ dynamic UI colour.
-- The existing managed-profile implementation remains on main as the rollback baseline. The virtual-container experiment is isolated on experiment/virtual-container.
+- The managed-profile implementation remains the functioning baseline. Virtual-container code is contract scaffolding only; no candidate engine source is integrated.
 
 ## Phase tracker
 | Phase | Scope | Status |
@@ -233,3 +233,30 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Artifact inspection confirms native `libblackbox.so` binaries for ARM64 and ARMv7; native code, JNI/reflection hooks, process model and third-party provenance need a security/licence review before adoption.
 - Current decision: candidate is buildable, not approved for integration. Do not install it as a user-facing release or copy the whole app project into Private Space. Next work is a focused audit of engine bootstrap/process requirements, all-files-access dependencies, guest identity/data boundaries, native dependencies and third-party notices; then decide whether a constrained adapter is feasible without broad storage access or target-SDK downgrade.
 - Links: [Android CI #94](https://github.com/mhmdeve/private_space/actions/runs/45564727493), [candidate build #2](https://github.com/mhmdeve/private_space/actions/runs/45564727791), [experiment branch](https://github.com/mhmdeve/private_space/tree/experiment/virtual-container).
+
+
+### 2026-11-25 — Virtual engine security and delivery audit
+- Rechecked the candidate gate before integration. The pinned Black00Z/Blacks-BlackBox build is reproducible in GitHub Actions, but compilation alone is not evidence of safe guest execution or acceptable Android platform behaviour.
+- Source-level decision remains **not approved for integration**: the candidate requests/checks `MANAGE_EXTERNAL_STORAGE` on Android 11+, while the host app deliberately uses SAF/scoped storage and targets SDK 37. No permission expansion or target-SDK downgrade will be introduced to accommodate the runtime.
+- Candidate includes native `libblackbox.so` for ARM64 and ARMv7. The runtime's JNI/native hooks and process wiring require a separate attack-surface and provenance review; the current API list is insufficient to prove data separation, identity isolation, or lifecycle safety.
+- Existing engine contract remains fail-closed. No candidate code/native library was copied into the app, no guest APK was launched, and no physical-device test is claimed.
+- Delivery workflow corrected on this experiment branch: build APK, upload the raw APK(s) through `actions/upload-artifact@v4`, then run unit tests and lint. Removed GitHub Release publishing and write permission. Artifact name includes commit SHA; retention is 14 days. This applies to subsequent runs; it does not retroactively create an artifact for run #114.
+- Candidate build artifact from run #3 remains separate and evaluation-only. Current Android app artifact is expected from the new CI run.
+- Next gate: verify the workflow run has a successful APK artifact and passing tests/lint. In parallel, inspect candidate native/JNI and storage call sites at the pinned commit; only then consider a narrowly scoped adapter prototype.
+
+### 2026-11-25 — Artifact-only CI verified
+- Android CI run #118 (ID `45620223888`) passed all steps on commit `1ecb58a1d8b119cfc721b87b84ff2820aa8a77a5`: debug APK assembly, artifact upload, unit tests and Android lint.
+- Actions artifact `private-space-debug-apk-1ecb58a1d8b119cfc721b87b84ff2820aa8a77a5` (ID `15024595895`) uploaded successfully (17,244,212 bytes compressed), expiry 2026-12-09 13:07 UTC. Extracted `app-debug.apk` is 64,196,593 bytes; local SHA-256 `996156eb671194265fe4e56fabbf85e91422fe35c96145bd1715fde136e2ef39`.
+- GitHub artifact ZIP SHA-256: `c2b1b34e18c220fdf485055f1237794dd7bb6c33e39423b26e612b9ebb86e586`. APK file identification confirms Android package format.
+- Workflow now has read-only repository permission and artifact-only APK delivery; no Release action is configured. CI success does not establish runtime support for virtual guest apps.
+- Candidate engine build #6 is still running as of the last check. It is independent evaluation evidence and must not be conflated with the Private Space APK artifact.
+
+### 2026-11-25 — Candidate build confirmed; integration blockers verified
+- Candidate workflow run #7 (ID `45620735268`) completed successfully at pinned upstream commit `40282a7bf4500948cfd598fc67e6e63114b26dd9`. All build steps passed and the evaluation-only artifact `blackbox-candidate-debug-apk` (artifact ID `15026686020`, 40,002,095 bytes) was uploaded. This proves reproducible compilation only; it is not an integration or runtime-isolation test.
+- Audited upstream build configuration: candidate sets `targetSdkVersion = 28`, `minSdk = 21`, and compile SDK 35. This is incompatible with the host app's target SDK 37 distribution posture unless a substantial compatibility redesign is completed. Do not downgrade the host target SDK.
+- Audited `StoragePermissionHelper`: it checks `Environment.isExternalStorageManager()` on Android 11+ and exposes a flow that opens the All files access settings page. Its full-file-access predicate requires that capability plus media/storage permissions. The candidate is therefore not SAF-only and does not meet the current host storage boundary.
+- Audited native `BoxCore.cpp`: the engine installs JNI hooks for filesystem/path redirection, VM class loading, Binder, and DEX loading, and includes hidden-API/resource-loading bypass hooks. This is a high-risk compatibility and security boundary; a successful NDK build does not establish correctness or safe isolation.
+- Candidate manifest contains broad package visibility and extensive legacy/platform/vendor permissions. The engine's manifest cannot be merged wholesale into Private Space. A permission-by-permission, component-by-component reduction would be required, and hidden-API bypass remains a separate blocker.
+- Candidate repository declares Apache License 2.0. Preserve the license and upstream notices if any code is ever reused; audit bundled native dependencies and their individual licences separately before redistribution.
+- Expanded `VirtualContainerContractTest` with invalid package/label cases and additional lifecycle-transition rejection tests. Commit: `9b01de3787b94c4e8e1650dac9c55b37fe1d50cc`. CI is triggered by this commit; wait for build, unit tests and lint before marking it validated.
+- Decision: do not merge candidate sources, manifest, native libraries or runtime permissions into the app. Continue improving the engine boundary and build an isolated proof-of-concept only after the candidate can operate without broad storage access, legacy target SDK, and unreviewed hidden-API bypasses.

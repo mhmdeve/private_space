@@ -66,6 +66,62 @@ class VirtualContainerContractTest {
         )
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun guestAppRejectsBlankLabel() {
+        GuestApp(
+            guestId = "guest-002",
+            packageName = "com.example.notes",
+            label = " "
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun guestAppRejectsPackageWithoutDomainSegment() {
+        GuestApp(
+            guestId = "guest-003",
+            packageName = "notes",
+            label = "Notes"
+        )
+    }
+
+    @Test
+    fun runtimeRejectsSkippingRequiredLifecycleStates() {
+        assertFalse(
+            GuestRuntimeStateTransitions.canTransition(
+                GuestRuntimeState.NOT_INITIALIZED,
+                GuestRuntimeState.RUNNING
+            )
+        )
+        assertFalse(
+            GuestRuntimeStateTransitions.canTransition(
+                GuestRuntimeState.LAUNCHING,
+                GuestRuntimeState.STOPPING
+            )
+        )
+        assertFalse(
+            GuestRuntimeStateTransitions.canTransition(
+                GuestRuntimeState.STOPPING,
+                GuestRuntimeState.RUNNING
+            )
+        )
+    }
+
+    @Test
+    fun unsupportedEngineCanOnlyReturnToNotInitialized() {
+        assertTrue(
+            GuestRuntimeStateTransitions.canTransition(
+                GuestRuntimeState.UNSUPPORTED,
+                GuestRuntimeState.NOT_INITIALIZED
+            )
+        )
+        assertFalse(
+            GuestRuntimeStateTransitions.canTransition(
+                GuestRuntimeState.UNSUPPORTED,
+                GuestRuntimeState.READY
+            )
+        )
+    }
+
     @Test
     fun runningGuestMustStopBeforeReturningToReady() {
         assertTrue(
