@@ -5,11 +5,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Snapshot
 - Project: Private Space
 - Repository: https://github.com/mhmdeve/private_space
-- Branch: `main` is the release/development target; `experiment/virtual-container` is retained as a working branch until PR #1 is merged.
+- Branch: `main` (PR #1 merged); `experiment/virtual-container` is retained as a historical working branch.
 - Current phase: Mainline promotion, visual identity refresh, then virtual-container feasibility and engine-boundary prototype.
 - Last updated: 2026-11-25
 - Current delivery: Debug APKs are uploaded as GitHub Actions artifacts only (14-day retention); no GitHub Release publishing.
-- Latest branch commit: `502a5e99f77725b6b5e5ace9d194e892f932d71b`; promotion PR #1 is open against `main`.
+- Latest mainline merge: `3d4a9e21bf187961ddb7c724e9a38f30b585fe42` (PR #1 merged).
 - Latest implementation: automatic opt-in biometric unlock; user-approved APK import in managed profile; personal-app APK export/share for single-APK packages; adaptive themed icon and Android 12+ dynamic UI colour.
 - The managed-profile implementation remains the functioning baseline. Virtual-container code is contract scaffolding only; no candidate engine source is integrated.
 
@@ -260,3 +260,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Candidate repository declares Apache License 2.0. Preserve the license and upstream notices if any code is ever reused; audit bundled native dependencies and their individual licences separately before redistribution.
 - Expanded `VirtualContainerContractTest` with invalid package/label cases and additional lifecycle-transition rejection tests. Commit: `9b01de3787b94c4e8e1650dac9c55b37fe1d50cc`. CI is triggered by this commit; wait for build, unit tests and lint before marking it validated.
 - Decision: do not merge candidate sources, manifest, native libraries or runtime permissions into the app. Continue improving the engine boundary and build an isolated proof-of-concept only after the candidate can operate without broad storage access, legacy target SDK, and unreviewed hidden-API bypasses.
+
+
+### 2026-11-25 — Mainline promotion and launcher identity refresh
+- Merged PR #1 from `experiment/virtual-container` into `main` with merge commit `3d4a9e21bf187961ddb7c724e9a38f30b585fe42`. This promotes the artifact-only Android CI workflow, fail-closed virtual-container contracts, expanded contract tests and candidate security audit notes.
+- Redesigned the adaptive launcher foreground as a clean shield-and-vault mark: deep navy background, soft white shield, teal lock body and a dark keyhole. Updated the Android 13+ monochrome themed icon to match the new silhouette.
+- The BlackBox candidate source, manifest, native libraries and permissions remain excluded. The candidate workflow failure on the branding branch is separate from the Android app build and does not alter the integration decision.
+- Android CI was queued on the merge commit; do not claim the new launcher artwork is build-validated until that run completes.
+- APK delivery remains GitHub Actions artifacts only; do not publish APKs in GitHub Releases.
