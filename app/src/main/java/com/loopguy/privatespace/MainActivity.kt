@@ -489,57 +489,101 @@ private fun SecurityScreen(
     pinLockRepository: PinLockRepository,
     onPinCreated: () -> Unit
 ) {
-    var pin by remember { mutableStateOf("") }
+    var currentPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    var messageIsError by remember { mutableStateOf(false) }
+    val configured = pinLockRepository.isConfigured()
+
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Security", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = Violet, modifier = Modifier.size(30.dp))
-                Text(if (pinLockRepository.isConfigured()) "PIN lock is enabled" else "Set up app lock", fontWeight = FontWeight.SemiBold)
+                Text(if (configured) "PIN lock is enabled" else "Set up app lock", fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (pinLockRepository.isConfigured())
+                    if (configured)
                         "Your six-digit PIN is protected by a non-exportable Android Keystore HMAC key. The app relocks when it leaves the foreground."
                     else
                         "Create a six-digit PIN. It is never saved as plain text. Five incorrect attempts trigger a timed lockout."
                 )
-                if (!pinLockRepository.isConfigured()) {
+                if (configured) {
                     OutlinedTextField(
-                        value = pin,
-                        onValueChange = { pin = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
-                        label = { Text("Six-digit PIN") },
+                        value = currentPin,
+                        onValueChange = { currentPin = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+                        label = { Text("Current PIN") },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         singleLine = true
                     )
-                    OutlinedTextField(
-                        value = confirmation,
-                        onValueChange = { confirmation = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
-                        label = { Text("Confirm PIN") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        singleLine = true
-                    )
-                    Button(
-                        onClick = {
-                            message = when {
-                                !PinLockPolicy.isValidPin(pin) -> "Enter exactly six digits."
-                                pin != confirmation -> "PINs do not match."
-                                !pinLockRepository.setPin(pin) -> "Could not create the secure PIN. Check that Android Keystore is available."
-                                else -> { onPinCreated(); "PIN lock enabled." }
-                            }
-                            if (pinLockRepository.isConfigured()) {
-                                pin = ""
-                                confirmation = ""
-                            }
-                        },
-                        enabled = pin.length == PinLockPolicy.PIN_LENGTH && confirmation.length == PinLockPolicy.PIN_LENGTH
-                    ) { Text("Enable PIN lock") }
-                } else {
-                    Text("To change the PIN, disable and reconfigure the lock in a future settings update. Do not uninstall or clear app data while relying on this lock.")
                 }
-                message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                OutlinedTextField(
+                    value = newPin,
+                    onValueChange = { newPin = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+                    label = { Text(if (configured) "New six-digit PIN" else "Six-digit PIN") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = confirmation,
+                    onValueChange = { confirmation = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+                    label = { Text("Confirm PIN") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true
+                )
+                Button(
+                    onClick = {
+                        val result = if (!configured) {
+                            when {
+                                newPin != confirmation -> PinCheckResult.Incorrect
+                                pinLockRepository.setPin(newPin) -> PinCheckResult.Success
+                                else -> PinCheckResult.KeyUnavailable
+                            }
+                        } else if (newPin != confirmation) {
+                            PinCheckResult.Incorrect
+                        } else {
+                            pinLockRepository.changePin(currentPin, newPin)
+                        }
+                        messageIsError = result != PinCheckResult.Success
+                        message = when (result) {
+                            PinCheckResult.Success -> {
+                                if (!configured) onPinCreated()
+                                "PIN " + (if (configured) "changed" else "lock enabled") + " successfully."
+                            }
+                            PinCheckResult.Incorrect -> if (configured && newPin == confirmation) {
+                                "Current PIN is incorrect."
+                            } else "PINs do not match."
+                            is PinCheckResult.Locked -> "Too many attempts. Try again in ${(result.remainingMs / 1000L).coerceAtLeast(1L)} seconds."
+                            PinCheckResult.NotConfigured -> "No PIN is currently configured."
+                            PinCheckResult.KeyUnavailable -> "Android Keystore could not verify or save the PIN. The existing lock has not been intentionally bypassed."
+                            PinCheckResult.InvalidNewPin -> "Enter exactly six digits for the new PIN."
+                        }
+                        if (result == PinCheckResult.Success) {
+                            currentPin = ""
+                            newPin = ""
+                            confirmation = ""
+                        }
+                    },
+                    enabled = newPin.length == PinLockPolicy.PIN_LENGTH &&
+                        confirmation.length == PinLockPolicy.PIN_LENGTH &&
+                        (!configured || currentPin.length == PinLockPolicy.PIN_LENGTH)
+                ) { Text(if (configured) "Change PIN" else "Enable PIN lock") }
+
+                message?.let {
+                    Text(
+                        it,
+                        color = if (messageIsError) MaterialTheme.colorScheme.error else Mint,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Text(
+                    "If the Keystore key becomes unavailable, the app will not silently reset the PIN. Do not uninstall the app or clear its data while relying on this lock.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Text(
                     "Scope: this protects entry through the Private Space interface. It is not an Android-wide app lock and does not block every external intent, notification or system launch route.",
                     style = MaterialTheme.typography.bodySmall,
