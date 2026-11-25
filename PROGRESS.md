@@ -298,3 +298,15 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - The build then stopped during Gradle configuration because upstream Bcore uses the legacy Groovy call form `aidlPackagedList "…"`; AGP 9 exposes this as a mutable collection property on LibraryExtension.
 - Updated the pinned-checkout setup script to rewrite only those two declarations to `aidlPackagedList.add("…")`, preserving the same AIDL packaging entries without changing AGP or target SDK.
 - The next CI run must validate this compatibility patch and reveal any subsequent source/API/runtime build issues.
+
+
+### 2026-11-25 — Isolated BlackBox prototype and APK verification gate
+- Continued on experiment/blackbox-runtime; main remains untouched and PR #2 remains open for review.
+- The isolated :blackbox-prototype module now builds against pinned upstream BlackBox revision 40282a7bf4500948cfd598fc67e6e63114b26dd9; it does not add Bcore or native hooks to production :app.
+- Prototype bootstrap executes the upstream Application attach/create sequence and reports service readiness. SAF import calls installPackageAsUser(Uri, 0); the prototype lists guest packages and exposes launch/stop actions.
+- Added a benign :guest-probe APK that writes a UUID marker under its private filesDir. The acceptance test compares the ordinary install's marker with the virtual guest's marker, then checks each marker persists after relaunch and reboot.
+- The latest build attempt successfully installed Android 17 preview SDK/Build Tools and NDK 29, fetched the pinned upstream source, and passed the AGP 9 AIDL DSL patch step. Full three-APK build and tests are still running; no guest runtime has been device-validated.
+- Added a CI gate that inspects the final prototype APK permission table against a strict allowlist (network state, internet, wake lock and foreground-service permissions only) and verifies that both ARM64 and ARMv7 libblackbox.so binaries are packaged. This catches manifest-merger permission leakage and missing native ABIs rather than trusting source manifests.
+- CI runs #161 / #162 are the in-flight prototype build; follow-up verification-gate commits are queued and will supersede them. Do not mark the prototype green until the newest run passes APK build, APK verification, unit tests and lint.
+- Known risk remains: upstream BlackBox contains native filesystem/Binder/DEX hooks and selective compatibility behavior. The prototype deliberately avoids All files access, VPN and production integration. Physical-device tests are required before any adapter is considered.
+- Next: confirm the verification-gated CI run, inspect APK permissions/native entries from the artifact, install the separate prototype and probe APKs on a physical device, and record marker/lifecycle results. Only after these gates should a runtime adapter be considered; retain Work Profile fallback until then.
