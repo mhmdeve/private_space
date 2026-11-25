@@ -284,3 +284,10 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Android CI now checks out the pinned runtime, uses JDK 21 and NDK 29, builds all three APKs, and uploads them as Actions artifacts only. No Release publishing is configured.
 - Status: source prototype authored; CI build, merged-manifest inspection, and physical-device tests are pending. Do not claim guest launch or data separation until verified on hardware.
 - Test protocol and constraints: `docs/BLACKBOX_RUNTIME_PROTOTYPE.md`.
+
+
+### 2026-11-25 — BlackBox prototype CI toolchain correction
+- The first prototype CI attempt (#141, run `45630509418`) stopped before source checkout because Android 17 preview is published as SDK package `platforms;android-37.0`, not `platforms;android-37`.
+- Updated SDK installation to use channel 3 and the exact Android 17 preview package identifier. The host target/compile SDK remains 37.
+- Added the required Android 14+ special-use foreground-service subtype properties to the prototype manifest for the BlackBox daemon services; VPN remains disabled in the prototype.
+- The next Actions run must still prove the SDK install, upstream checkout, Bcore native build, APK builds, tests, lint, and the manifest merge.
