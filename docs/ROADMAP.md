@@ -32,7 +32,10 @@ Exit: user can provision on supported test devices; unsupported devices never se
 
 ## Phase 3 — App discovery, add/import and launcher
 - Evaluate supported PackageManager / LauncherApps / package visibility APIs.
-- Show eligible personal apps.
+- [x] Show eligible personal apps from the personal profile.
+- [x] Export eligible single-file APKs and route user-approved sharing to the managed-profile helper.
+- [x] Import APKs from storage in the managed profile through Android's user-confirmed package installer.
+- [ ] Support split APK bundles through a PackageInstaller session.
 - Add via Managed Google Play or supported PackageInstaller/profile flows.
 - Handle APK splits only through explicit, compliant system install UX.
 - Explain that app data is not copied.
@@ -40,6 +43,8 @@ Exit: user can provision on supported test devices; unsupported devices never se
 - [x] Launch work-profile package through `LauncherApps`; physical-device cross-profile validation remains pending.
 - [x] Offer the Play Store activity inside the managed profile when available; installation is user initiated.
 - [ ] Add pause/resume, remove and unavailable states.
+- [ ] Physically validate cross-profile APK sharing and package installation on supported OEMs.
+- [ ] Complete Play policy review for REQUEST_INSTALL_PACKAGES before any Play Store submission.
 Exit: independent work-profile app copy is installed and launches.
 
 ## Phase 4 — App lock
@@ -55,6 +60,7 @@ Exit: independent work-profile app copy is installed and launches.
 - [ ] Secure recovery UX when Keystore key is invalidated.
 - [ ] Pattern setup/change.
 - [x] AndroidX BiometricPrompt strong-biometric unlock with PIN-authenticated opt-in and app-PIN fallback.
+- [x] Prompt automatically for biometrics when reopening a locked app if the user enabled biometric unlock; preserve manual retry and PIN fallback.
 - [x] Bind biometric unlock to a per-use authenticated Android Keystore HMAC operation via CryptoObject.
 - [x] Disable biometric convenience unlock safely if the biometric key is invalidated or unavailable; preserve app-PIN recovery.
 - [x] Cryptographically bind biometric authentication to a Keystore operation via `BiometricPrompt.CryptoObject`.
@@ -72,7 +78,8 @@ Exit: documented, tested launcher gate with accurate boundary claims.
 Exit: capture is always user-initiated, consented, visible and stoppable.
 
 ## Phase 6 — Settings, accessibility and polish
-- Theme, dynamic color, settings and help.
+- [x] Android 12+ dynamic colour scheme and Android 13+ monochrome themed launcher icon.
+- Theme, settings and help.
 - Adaptive phone/tablet/foldable layouts.
 - TalkBack, keyboard navigation and font scaling.
 - Localization readiness.
@@ -116,3 +123,9 @@ Exit: production release and support process documented.
 5. Implement, test and make focused commits.
 6. Update progress with test evidence, blockers and next task.
 7. Report exact commit SHA and remaining work.
+### 2026-11-25 update — import and themed icon milestone
+- Single-file APK import/export is implemented through SAF, MediaStore, a narrowly scoped cross-profile ACTION_SEND filter and Android's package installer confirmation UI.
+- Apps using split APKs remain routed to the managed-profile Play Store until a PackageInstaller multi-APK session flow is implemented.
+- Biometric access can be opt-in and prompts automatically when returning to a locked app; PIN remains the fallback.
+- Adaptive icon includes a monochrome layer for themed icons on Android 13+; dynamic Material 3 colour schemes activate on Android 12+.
+- CI run #69 passed APK assembly, unit tests, lint and direct APK publishing. Physical-device tests remain the exit gate for the import and biometric lifecycle work.
