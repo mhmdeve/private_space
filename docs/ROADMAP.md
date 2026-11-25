@@ -53,6 +53,8 @@ Exit: independent work-profile app copy is installed and launches.
 - [ ] Secure recovery UX when Keystore key is invalidated.
 - [ ] Pattern setup/change.
 - [x] AndroidX BiometricPrompt strong-biometric unlock with PIN-authenticated opt-in and app-PIN fallback.
+- [x] Bind biometric unlock to a per-use authenticated Android Keystore HMAC operation via CryptoObject.
+- [x] Disable biometric convenience unlock safely if the biometric key is invalidated or unavailable; preserve app-PIN recovery.
 - [ ] Cryptographically bind biometric authentication to a Keystore operation; Android device-credential fallback.
 - [ ] Test missing biometrics, lockout, process recreation and reboot.
 - [ ] Validate lock/relock lifecycle on physical devices.
