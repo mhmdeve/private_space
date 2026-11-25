@@ -1,0 +1,117 @@
+package com.loopguy.privatespace
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.nio.ByteBuffer
+import java.security.KeyStore
+import java.security.MessageDigest
+import javax.crypto.KeyGenerator
+import javax.crypto.Mac
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
+import java.security.SecureRandom
+
+internal sealed interface PinCheckResult {
+    data object Success : PinCheckResult
+    data object Incorrect : PinCheckResult
+    data class Locked(val remainingMs: Long) : PinCheckResult
+    data object NotConfigured : PinCheckResult
+    data object KeyUnavailable : PinCheckResult
+}
+
+internal class PinLockRepository(context: Context) {
+    private val preferences = context.applicationContext
+        .getSharedPreferences("private_space_lock", Context.MODE_PRIVATE)
+
+    fun isConfigured(): Boolean =
+        preferences.contains(KEY_SALT) && preferences.contains(KEY_VERIFIER)
+
+    @Synchronized
+    fun setPin(pin: String): Boolean {
+        if (!PinLockPolicy.isValidPin(pin)) return false
+        return try {
+            val salt = ByteArray(32).also(SecureRandom()::nextBytes)
+            val verifier = calculateVerifier(salt, pin)
+            preferences.edit()
+                .putString(KEY_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+                .putString(KEY_VERIFIER, Base64.encodeToString(verifier, Base64.NO_WRAP))
+                .putInt(KEY_FAILURES, 0)
+                .remove(KEY_LOCKOUT_UNTIL)
+                .commit()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @Synchronized
+    fun verify(pin: String, nowMs: Long = System.currentTimeMillis()): PinCheckResult {
+        if (!isConfigured()) return PinCheckResult.NotConfigured
+        val lockoutUntil = preferences.getLong(KEY_LOCKOUT_UNTIL, 0L)
+        if (nowMs < lockoutUntil) {
+            return PinCheckResult.Locked(lockoutUntil - nowMs)
+        }
+        if (!PinLockPolicy.isValidPin(pin)) return recordFailure(nowMs)
+
+        return try {
+            val salt = Base64.decode(preferences.getString(KEY_SALT, null), Base64.NO_WRAP)
+            val expected = Base64.decode(preferences.getString(KEY_VERIFIER, null), Base64.NO_WRAP)
+            val actual = calculateVerifier(salt, pin)
+            if (MessageDigest.isEqual(expected, actual)) {
+                preferences.edit().putInt(KEY_FAILURES, 0).remove(KEY_LOCKOUT_UNTIL).commit()
+                PinCheckResult.Success
+            } else {
+                recordFailure(nowMs)
+            }
+        } catch (_: Exception) {
+            PinCheckResult.KeyUnavailable
+        }
+    }
+
+    private fun recordFailure(nowMs: Long): PinCheckResult {
+        val failures = preferences.getInt(KEY_FAILURES, 0) + 1
+        val duration = PinLockPolicy.lockoutDurationMs(failures)
+        val editor = preferences.edit().putInt(KEY_FAILURES, failures)
+        if (duration > 0L) editor.putLong(KEY_LOCKOUT_UNTIL, nowMs + duration)
+        editor.commit()
+        return if (duration > 0L) PinCheckResult.Locked(duration) else PinCheckResult.Incorrect
+    }
+
+    private fun calculateVerifier(salt: ByteArray, pin: String): ByteArray {
+        val key = loadOrCreateKey()
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(key)
+        val pinBytes = pin.toByteArray(Charsets.UTF_8)
+        val input = ByteBuffer.allocate(salt.size + pinBytes.size)
+            .put(salt)
+            .put(pinBytes)
+            .array()
+        return mac.doFinal(input)
+    }
+
+    private fun loadOrCreateKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        (keyStore.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_HMAC_SHA256,
+            ANDROID_KEYSTORE
+        )
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+            ).setDigests(KeyProperties.DIGEST_SHA256).build()
+        )
+        return generator.generateKey()
+    }
+
+    companion object {
+        private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val KEY_ALIAS = "private_space_pin_hmac_v1"
+        private const val KEY_SALT = "pin_salt"
+        private const val KEY_VERIFIER = "pin_verifier"
+        private const val KEY_FAILURES = "failed_attempts"
+        private const val KEY_LOCKOUT_UNTIL = "lockout_until"
+    }
+}
