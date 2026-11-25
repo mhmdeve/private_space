@@ -93,6 +93,8 @@ Do not promise arbitrary app cloning. Package visibility rules apply; Play accou
 ## 6. Launcher-lock limitations
 The PIN/pattern/biometric gate protects access through Private Space UI. It is not automatically an OS-enforced app lock. Notifications, external intents, widgets, recents or system UI may expose launch routes depending on profile policy and OEM behaviour. Evaluate supported profile-owner controls without interfering with personal profile. State the actual guarantee in the UI.
 
+Biometric unlock is backed by a separate non-exportable Android Keystore HMAC key configured for per-operation `BIOMETRIC_STRONG` authentication. The app passes an initialized `BiometricPrompt.CryptoObject` to the system prompt and accepts authentication only after the returned MAC operation completes over a fresh random challenge. The key is invalidated when biometric enrollment changes. If it becomes unavailable, the app disables biometric convenience unlock and retains the app PIN as the recovery route. Whether the Keystore implementation is hardware-backed depends on the device; this must be verified on target devices.
+
 ## 7. Screen capture constraints
 MediaProjection is user-consented capture, not covert recording. Verify current platform/target SDK requirements:
 - Correct foreground-service type and permission.
