@@ -6,11 +6,11 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Project: Private Space
 - Repository: https://github.com/mhmdeve/private_space
 - Branch: main
-- Current phase: 4 — PIN app lock
+- Current phase: 3/4 — app import and biometric access integration
 - Last updated: 2026-11-25
-- Current build: CI run #65 (`45546087007`) passed debug APK assembly, unit tests and lint on `e0a6a915e882c317e752368ddf9659239c28c71f`. Direct-release publishing workflow is now being added and awaits CI.
-- Last validated implementation commit: `e0a6a915e882c317e752368ddf9659239c28c71f` (CI run #65: APK build, unit tests and lint passed).
-- Latest implementation: Keystore-backed PIN and cryptographically bound biometric unlock; monotonic, reboot-aware lockout; ASCII-only PIN entry; direct APK release publishing workflow in progress.
+- Current build: CI run #69 (45558891728) passed debug APK assembly, unit tests, Android lint and direct APK release publishing on b76a5e7b6dd22e736ea560ad68b98b3fefe04bb4.
+- Last validated implementation commit: b76a5e7b6dd22e736ea560ad68b98b3fefe04bb4 (CI run #69: APK build, unit tests, lint and direct APK publishing passed).
+- Latest implementation: automatic opt-in biometric unlock; user-approved APK import in managed profile; personal-app APK export/share for single-APK packages; adaptive themed icon and Android 12+ dynamic UI colour.
 - Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
 
 ## Phase tracker
@@ -19,8 +19,8 @@ Persistent hand-off point. Read this file before continuing and update it with e
 | 0 | Product definition, feasibility, architecture, UX and roadmap | Complete |
 | 1 | Android scaffold, dependencies, CI and app shell | Complete (CI green; wrapper remains) |
 | 2 | Managed-profile provisioning and lifecycle | In progress (CI green; physical-device validation pending) |
-| 3 | App discovery, add/import, launcher and Play Store routes | In progress |
-| 4 | PIN, pattern, biometric and secure storage | In progress (PIN setup/change, Keystore verifier, biometric CryptoObject and reboot-aware lockout implemented; latest CI pending) |
+| 3 | App discovery, add/import, launcher and Play Store routes | In progress (personal APK export/share and managed-profile APK installer implemented; split APKs still use Play Store) |
+| 4 | PIN, pattern, biometric and secure storage | In progress (automatic biometric prompt added; CI green; physical-device validation pending) |
 | 5 | Optional consent-based screen recording | Not started |
 | 6 | Settings, accessibility and UI polish | Not started |
 | 7 | Security, OEM compatibility and performance | Not started |
@@ -36,6 +36,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - [x] Removed obsolete `kotlinOptions` DSL under AGP built-in Kotlin.
 - [x] Green CI build, unit tests and lint (runs #15–#30; run #30 validated commit `3ecb34c`).
 - [ ] Add Gradle wrapper and validate a clean checkout.
+- [x] Adaptive launcher icon with Android 13+ monochrome themed icon; Android 12+ dynamic colour scheme.
 
 ## Toolchain decisions
 - AGP 9.5.1, Gradle 9.6.0, Kotlin Compose plugin 2.4.20.
@@ -198,3 +199,14 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Replaced the Actions ZIP artifact upload with a GitHub prerelease asset published directly as `app-debug.apk` under the rolling `debug-latest` prerelease. The release action overwrites the prior APK so the same direct download URL always points to the newest successful main-branch build.
 - Release publishing runs after build, tests and lint, on main pushes and manual workflow dispatch; pull requests do not publish public release assets.
 - The workflow change is committed separately and must pass CI before the direct download is considered available. The debug APK remains a test build, not a production-signed release.
+
+### 2026-11-25 — Phase 3/4: biometric access and APK import
+- CI run #69 (ID 45558891728) passed APK assembly, unit tests, Android lint and direct APK release publishing on commit b76a5e7b6dd22e736ea560ad68b98b3fefe04bb4.
+- Biometric unlock remains an explicit opt-in authenticated by the current app PIN and a per-use Android Keystore HMAC CryptoObject. When enabled, the app now requests a biometric check automatically on reopening a locked session; the PIN remains available if the user cancels or biometric authentication is unavailable.
+- Added a managed-profile-only import screen using Android's Storage Access Framework. APK installation is handed to Android's package installer; the app requests the per-profile unknown-app permission only when needed and never silently installs.
+- Added discovery of launchable non-system apps in the personal profile. Eligible single-file APKs can be exported to Downloads and sent through Android's share sheet to the Private Space copy in the Work profile. A narrowly scoped DPC cross-profile ACTION_SEND filter permits APK MIME shares. The managed-profile helper can also register the filter when opened on an existing work profile.
+- Split-APK apps are explicitly excluded from single-file export and should be installed through the managed-profile Play Store. A future PackageInstaller session flow is needed for complete split-APK import support.
+- Added adaptive launcher artwork and Android 13+ monochrome icon for themed icons; Compose UI uses Android 12+ dynamic colour schemes.
+- Security and distribution note: REQUEST_INSTALL_PACKAGES is a restricted Google Play permission and requires policy eligibility/review before a Play Store release. APK imports always require Android's user-visible installer confirmation and unknown-source approval where applicable.
+- Not yet validated on physical hardware: biometric auto-prompt lifecycle, APK share-sheet cross-profile routing, unknown-source approval in the work profile, package installer confirmation, app refresh after installation and themed icon rendering.
+- Next: user test the latest APK on the provisioned device and report any failing screen/result. Then add split-APK PackageInstaller sessions and update the release compliance checklist.
