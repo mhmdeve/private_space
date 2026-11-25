@@ -26,6 +26,25 @@ class PrivateSpaceDeviceAdminReceiver : DeviceAdminReceiver() {
         }.onFailure { error ->
             Log.e(TAG, "Unable to enable the newly provisioned managed profile", error)
         }
+
+        // Permit an explicit user-initiated APK share from the personal side to
+        // this profile's helper activity. The filter is limited to ACTION_SEND
+        // with the APK MIME type; it does not expose arbitrary cross-profile intents.
+        runCatching {
+            val apkShareFilter = android.content.IntentFilter(
+                android.content.Intent.ACTION_SEND
+            ).apply {
+                addCategory(android.content.Intent.CATEGORY_DEFAULT)
+                addDataType("application/vnd.android.package-archive")
+            }
+            dpm.addCrossProfileIntentFilter(
+                admin,
+                apkShareFilter,
+                DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED
+            )
+        }.onFailure { error ->
+            Log.w(TAG, "Unable to enable APK sharing from personal to managed profile", error)
+        }
     }
 
     private companion object {
