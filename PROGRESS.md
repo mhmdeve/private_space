@@ -5,13 +5,13 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Snapshot
 - Project: Private Space
 - Repository: https://github.com/mhmdeve/private_space
-- Branch: main
-- Current phase: 3/4 — app import and biometric access integration
+- Branch: experiment/virtual-container (experimental; main remains unchanged)
+- Current phase: Virtual container feasibility and engine-boundary prototype
 - Last updated: 2026-11-25
 - Current build: CI run #69 (45558891728) passed debug APK assembly, unit tests, Android lint and direct APK release publishing on b76a5e7b6dd22e736ea560ad68b98b3fefe04bb4.
 - Last validated implementation commit: b76a5e7b6dd22e736ea560ad68b98b3fefe04bb4 (CI run #69: APK build, unit tests, lint and direct APK publishing passed).
 - Latest implementation: automatic opt-in biometric unlock; user-approved APK import in managed profile; personal-app APK export/share for single-APK packages; adaptive themed icon and Android 12+ dynamic UI colour.
-- Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
+- The existing managed-profile implementation remains on main as the rollback baseline. The virtual-container experiment is isolated on experiment/virtual-container.
 
 ## Phase tracker
 | Phase | Scope | Status |
@@ -210,3 +210,15 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Security and distribution note: REQUEST_INSTALL_PACKAGES is a restricted Google Play permission and requires policy eligibility/review before a Play Store release. APK imports always require Android's user-visible installer confirmation and unknown-source approval where applicable.
 - Not yet validated on physical hardware: biometric auto-prompt lifecycle, APK share-sheet cross-profile routing, unknown-source approval in the work profile, package installer confirmation, app refresh after installation and themed icon rendering.
 - Next: user test the latest APK on the provisioned device and report any failing screen/result. Then add split-APK PackageInstaller sessions and update the release compliance checklist.
+
+
+### 2026-11-25 — Virtual container experiment started
+- Created branch `experiment/virtual-container`; `main` remains unchanged and remains the rollback baseline.
+- Added `docs/VIRTUAL_CONTAINER_EXPERIMENT.md` documenting engine selection, candidate caveats, a physical-device proof-of-concept, security boundaries, release gates and rollback.
+- Added a runtime-independent `VirtualContainerEngine` contract, explicit APK/split-APK source models, guest metadata identity, runtime state transitions and an unavailable-engine implementation that fails closed. No UI path claims that virtual guest execution is available before a real engine is integrated.
+- Added six unit tests for guest identity validation and runtime transition rules.
+- Updated the experimental GitHub Actions trigger to run on this branch while restricting direct APK publishing to pushes on `main`. Experimental builds must never overwrite the public `debug-latest` asset.
+- Candidate review: `Black00Z/Blacks-BlackBox` advertises Android 14+/16 hardening, ARM64 validation and .apks import, but its public scope says app compatibility is selective and its repository has a small history. `MaxCloner` has an Apache-2.0 LICENSE and NOTICE describing split-APK changes, but its README explicitly states targetSdk 28 is required for hidden APIs and that it is sideload-only; it also requires broad all-files access and warns the host can observe guest activity. These are significant architecture and privacy constraints, not implementation details to gloss over.
+- `BlackBoxReborn` is not selected: its README and LICENSE currently conflict on GPL-3.0 versus Apache-2.0. Do not integrate it until the licensing inconsistency is clarified.
+- No candidate engine source has been copied into Private Space, no guest APK has been launched, and no physical-device test has been performed. The new engine interface is scaffolding only.
+- Next gate: run CI on this experimental branch, then build the selected candidate independently with its documented JDK/SDK/NDK requirements and record exact build output before integration.
