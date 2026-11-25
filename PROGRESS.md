@@ -243,3 +243,10 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Delivery workflow corrected on this experiment branch: build APK, upload the raw APK(s) through `actions/upload-artifact@v4`, then run unit tests and lint. Removed GitHub Release publishing and write permission. Artifact name includes commit SHA; retention is 14 days. This applies to subsequent runs; it does not retroactively create an artifact for run #114.
 - Candidate build artifact from run #3 remains separate and evaluation-only. Current Android app artifact is expected from the new CI run.
 - Next gate: verify the workflow run has a successful APK artifact and passing tests/lint. In parallel, inspect candidate native/JNI and storage call sites at the pinned commit; only then consider a narrowly scoped adapter prototype.
+
+### 2026-11-25 — Artifact-only CI verified
+- Android CI run #118 (ID `45620223888`) passed all steps on commit `1ecb58a1d8b119cfc721b87b84ff2820aa8a77a5`: debug APK assembly, artifact upload, unit tests and Android lint.
+- Actions artifact `private-space-debug-apk-1ecb58a1d8b119cfc721b87b84ff2820aa8a77a5` (ID `15024595895`) uploaded successfully (17,244,212 bytes compressed), expiry 2026-12-09 13:07 UTC. Extracted `app-debug.apk` is 64,196,593 bytes; local SHA-256 `996156eb671194265fe4e56fabbf85e91422fe35c96145bd1715fde136e2ef39`.
+- GitHub artifact ZIP SHA-256: `c2b1b34e18c220fdf485055f1237794dd7bb6c33e39423b26e612b9ebb86e586`. APK file identification confirms Android package format.
+- Workflow now has read-only repository permission and artifact-only APK delivery; no Release action is configured. CI success does not establish runtime support for virtual guest apps.
+- Candidate engine build #6 is still running as of the last check. It is independent evaluation evidence and must not be conflated with the Private Space APK artifact.
