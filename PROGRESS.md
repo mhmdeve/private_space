@@ -8,9 +8,9 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Branch: main
 - Current phase: 3 — Managed-profile app discovery and launcher
 - Last updated: 2026-11-24
-- Current build: CI run #20 passed APK assembly, unit tests and Android lint on `4ea719efba5d214d6c0e6643dc7ca5738a297432`. The managed Play Store entry-point changes are newer and awaiting CI.
-- Last validated commit: `4ea719efba5d214d6c0e6643dc7ca5738a297432` (CI run #20 green).
-- Latest implementation: user-triggered managed-profile Play Store launch, package visibility declaration, and an Add apps button with unavailable-store feedback.
+- Current build: CI run #25 passed APK assembly, unit tests and Android lint on `079f072c84597f5bad0c86bd60741bad787e75c2`. Real app-icon changes are newer and awaiting CI.
+- Last validated commit: `079f072c84597f5bad0c86bd60741bad787e75c2` (CI run #25 green).
+- Latest implementation: managed-profile Play Store launch plus retrieval/rendering of real, user-badged app icons in both launcher views.
 - Phase 1 CI gate is green. Phase 2 implementation has started; profile provisioning still needs device validation.
 
 ## Phase tracker
@@ -33,7 +33,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - [x] GitHub Actions build/test workflow.
 - [x] Removed redundant Kotlin Android plugin for AGP built-in Kotlin.
 - [x] Removed obsolete `kotlinOptions` DSL under AGP built-in Kotlin.
-- [x] Green CI build, unit tests and lint (runs #15–#20; run #20 validated commit `4ea719e`).
+- [x] Green CI build, unit tests and lint (runs #15–#25; run #25 validated commit `079f072`).
 - [ ] Add Gradle wrapper and validate a clean checkout.
 
 ## Toolchain decisions
@@ -54,7 +54,7 @@ Persistent hand-off point. Read this file before continuing and update it with e
 ## Known blockers
 - Device/OEM/profile policy can prevent provisioning; validate on physical devices.
 - Work-profile app and Play Store availability varies.
-- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery and cross-profile app launch are implemented. Managed Play Store launch has now been added in source but is awaiting CI; PIN/pattern/biometric lock and recording remain pending.
+- DPC receiver, provisioning preflight, explicit system provisioning launch, profile lifecycle reader, launchable-app discovery, cross-profile app launch and managed Play Store launch are implemented. Real app-icon loading/rendering is now in source and awaiting CI; PIN/pattern/biometric lock and recording remain pending.
 - CI run #9 failed before compilation because AGP 9.6.0 could not be resolved. The stable AGP/Gradle pins were corrected to 9.5.1/9.6.0.
 - CI run #12 resolved AGP and dependencies but failed due to a missing `weight` import.
 - CI run #13 (ID 45403168773) failed because `androidx.compose.foundation.layout.weight` was imported as a top-level extension. The import was removed.
@@ -133,3 +133,10 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Added user-visible feedback when Play Store is missing, blocked or unavailable. Installation remains user initiated inside Play Store; there is no silent install and no personal-profile data migration.
 - Returning to Private Space triggers the existing `onResume` refresh, so the app catalogue is re-read after the user installs an app and returns.
 - The Play Store source changes are committed separately and must pass a new CI run. Availability and installation behavior still require physical-device testing; Managed Google Play may be absent or restricted by OEM/admin policy.
+
+
+### 2026-11-25 — Phase 3: real app icons
+- Verified CI run #25 (ID 45446765973) on commit `079f072c84597f5bad0c86bd60741bad787e75c2`: debug APK assembly, unit tests and Android lint passed.
+- Extended `ManagedAppEntry` with a bitmap icon loaded from each `LauncherActivityInfo.getBadgedIcon(0)` in the managed profile. The conversion caps the largest dimension at 192 px and falls back safely if icon loading fails.
+- Updated the home launcher grid and Add apps list to render the app's actual profile-badged icon, retaining the generic icon fallback.
+- The icon changes are committed but still need a fresh CI run and physical-device rendering verification.
