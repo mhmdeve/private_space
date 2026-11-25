@@ -136,6 +136,25 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private fun ensureManagedProfileApkShareFilter() {
+        val dpm = getSystemService(android.app.admin.DevicePolicyManager::class.java)
+        val admin = android.content.ComponentName(this, PrivateSpaceDeviceAdminReceiver::class.java)
+        if (!dpm.isProfileOwnerApp(packageName)) return
+        runCatching {
+            val filter = android.content.IntentFilter(Intent.ACTION_SEND).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addDataType("application/vnd.android.package-archive")
+            }
+            dpm.addCrossProfileIntentFilter(
+                admin,
+                filter,
+                android.app.admin.DevicePolicyManager.FLAG_PARENT_CAN_ACCESS_MANAGED
+            )
+        }.onFailure {
+            workImportMessage = "Android did not enable cross-profile APK sharing. You can still choose an APK from storage here."
+        }
+    }
+
     private fun installApkFromUri(uri: Uri) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
             pendingApkUri = uri
@@ -236,6 +255,7 @@ class MainActivity : FragmentActivity() {
         isUnlocked = !pinLockRepository.isConfigured()
         val provisioner = ManagedProfileProvisioner(this)
         val isManagedProfile = getSystemService(UserManager::class.java).isManagedProfile
+        if (isManagedProfile) ensureManagedProfileApkShareFilter()
         val incomingApk = if (isManagedProfile && intent.action == Intent.ACTION_SEND) {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
