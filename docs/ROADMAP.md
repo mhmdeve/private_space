@@ -36,9 +36,10 @@ Exit: user can provision on supported test devices; unsupported devices never se
 - Add via Managed Google Play or supported PackageInstaller/profile flows.
 - Handle APK splits only through explicit, compliant system install UX.
 - Explain that app data is not copied.
-- Show work-profile app grid and badges.
-- Launch work-profile package; test cross-profile intent handling.
-- Add pause/resume, remove and unavailable states.
+- [x] Show work-profile app grid, labels and profile-badged app icons.
+- [x] Launch work-profile package through `LauncherApps`; physical-device cross-profile validation remains pending.
+- [x] Offer the Play Store activity inside the managed profile when available; installation is user initiated.
+- [ ] Add pause/resume, remove and unavailable states.
 Exit: independent work-profile app copy is installed and launches.
 
 ## Phase 4 — App lock
