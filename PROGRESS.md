@@ -172,5 +172,13 @@ Persistent hand-off point. Read this file before continuing and update it with e
 - Added AndroidX Biometric and Fragment dependencies plus the `USE_BIOMETRIC` permission. MainActivity now uses FragmentActivity for the BiometricPrompt API.
 - Added a strong-biometric unlock action when the device has an enrolled strong biometric. The user can always choose the six-digit Private Space PIN instead; device credential is not substituted for the app PIN.
 - Enabling or disabling biometric unlock requires the current app PIN. The preference stores only an enabled flag; no biometric templates or biometric data are accessed or stored by the app.
-- Important boundary: this first integration uses the OS BiometricPrompt success callback and is not yet cryptographically bound to the PIN HMAC Keystore key. It is an OS-mediated convenience unlock, not proof of a CryptoObject-protected key operation. Cryptographic binding, pattern lock, secure key recovery, lifecycle/reboot tests and physical-device validation remain pending.
+- Follow-up: biometric unlock now uses a separate non-exportable Android Keystore HMAC key configured for per-operation BIOMETRIC_STRONG authentication. BiometricPrompt.CryptoObject carries the initialized MAC; the app only unlocks after the authenticated MAC operation completes. The biometric key is invalidated when biometric enrollment changes. If the key is missing, invalidated or unusable, biometric convenience unlock is disabled and the app PIN remains the recovery path. Keystore hardware backing varies by device; this is not yet physically validated. Pattern lock, stronger key-recovery UX, lifecycle/reboot tests and physical-device validation remain pending.
 - The new source changes have been committed and CI is the next validation gate.
+
+
+### 2026-11-25 — Phase 4: cryptographically bound biometric unlock
+- Confirmed CI run #43 (ID 45543003060) passed APK assembly, unit tests and Android lint on commit `a14d72b351d1dfc56816d91108b76c1f1d217ba2` for the initial BiometricPrompt integration.
+- Replaced callback-only biometric acceptance with a separate Android Keystore HMAC key configured for per-operation `BIOMETRIC_STRONG` authentication. The key is non-exportable and invalidated on biometric enrollment changes.
+- The unlock flow passes an initialized HMAC `CryptoObject` to BiometricPrompt and accepts success only after the returned authenticated MAC completes over a fresh random challenge.
+- Enabling/disabling remains gated by the current app PIN. If the biometric key is missing, invalidated or unusable, the convenience unlock is disabled and the app PIN remains available; no automatic PIN reset occurs.
+- This implementation still requires CI and physical-device validation, including biometric enrollment changes, key invalidation, cancellation, lockout and fallback.
