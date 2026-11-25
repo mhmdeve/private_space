@@ -9,6 +9,7 @@ else
 fi
 
 git -C third_party/Blacks-BlackBox checkout --detach 40282a7bf4500948cfd598fc67e6e63114b26dd9
+git -C third_party/Blacks-BlackBox reset --hard 40282a7bf4500948cfd598fc67e6e63114b26dd9
 actual="$(git -C third_party/Blacks-BlackBox rev-parse HEAD)"
 if [[ "$actual" != "40282a7bf4500948cfd598fc67e6e63114b26dd9" ]]; then
   echo "BlackBox source pin mismatch: $actual" >&2
