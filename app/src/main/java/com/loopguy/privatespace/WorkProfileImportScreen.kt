@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,19 +35,19 @@ internal fun WorkProfileImportScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Icon(
-            Icons.Rounded.InstallMobile,
+            Icons.Rounded.Apps,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary
         )
         Text("Import into Private Space", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "You are using the Private Space helper inside the managed profile. Choose an APK from this profile's accessible storage. Android will show its normal installation confirmation."
+            "You are using the Private Space helper inside the managed profile. Choose an APK shared to this profile or stored in its accessible storage. Android will show its normal installation confirmation."
         )
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("APK installation", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "APK files exported by Private Space are saved in Downloads/PrivateSpace. Select one below to install a separate app copy in this profile."
+                    "For an app in your personal profile, use Export APK and choose Private Space in the Work section of Android's share sheet. You can also select an APK already accessible to this profile."
                 )
                 Button(
                     onClick = {
