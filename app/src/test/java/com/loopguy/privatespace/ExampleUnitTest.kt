@@ -70,3 +70,25 @@ class ManagedProfileStateResolverTest {
         )
     }
 }
+
+class PinLockPolicyTest {
+    @Test
+    fun acceptsExactlySixDigits() {
+        assertEquals(true, PinLockPolicy.isValidPin("012345"))
+        assertEquals(false, PinLockPolicy.isValidPin("12345"))
+        assertEquals(false, PinLockPolicy.isValidPin("1234567"))
+        assertEquals(false, PinLockPolicy.isValidPin("12ab56"))
+    }
+
+    @Test
+    fun lockoutStartsAtFifthFailure() {
+        assertEquals(0L, PinLockPolicy.lockoutDurationMs(4))
+        assertEquals(30_000L, PinLockPolicy.lockoutDurationMs(5))
+    }
+
+    @Test
+    fun lockoutBackoffIsCapped() {
+        assertEquals(60_000L, PinLockPolicy.lockoutDurationMs(6))
+        assertEquals(PinLockPolicy.MAX_LOCKOUT_MS, PinLockPolicy.lockoutDurationMs(20))
+    }
+}
