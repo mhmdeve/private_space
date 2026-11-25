@@ -613,7 +613,7 @@ private fun SecurityScreen(
                 if (configured) {
                     OutlinedTextField(
                         value = currentPin,
-                        onValueChange = { currentPin = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+                        onValueChange = { currentPin = it.filter { digit -> digit in '0'..'9' }.take(PinLockPolicy.PIN_LENGTH); message = null },
                         label = { Text("Current PIN") },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -622,7 +622,7 @@ private fun SecurityScreen(
                 }
                 OutlinedTextField(
                     value = newPin,
-                    onValueChange = { newPin = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+                    onValueChange = { newPin = it.filter { digit -> digit in '0'..'9' }.take(PinLockPolicy.PIN_LENGTH); message = null },
                     label = { Text(if (configured) "New six-digit PIN" else "Six-digit PIN") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -630,7 +630,7 @@ private fun SecurityScreen(
                 )
                 OutlinedTextField(
                     value = confirmation,
-                    onValueChange = { confirmation = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+                    onValueChange = { confirmation = it.filter { digit -> digit in '0'..'9' }.take(PinLockPolicy.PIN_LENGTH); message = null },
                     label = { Text("Confirm PIN") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -733,7 +733,7 @@ private fun PinUnlockScreen(
         Text("Enter your six-digit PIN to continue.")
         OutlinedTextField(
             value = pin,
-            onValueChange = { pin = it.filter(Char::isDigit).take(PinLockPolicy.PIN_LENGTH); message = null },
+            onValueChange = { pin = it.filter { digit -> digit in '0'..'9' }.take(PinLockPolicy.PIN_LENGTH); message = null },
             label = { Text("PIN") },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
