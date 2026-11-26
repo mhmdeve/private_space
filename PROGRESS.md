@@ -16,6 +16,9 @@
 - APK import uses Android Storage Access Framework (SAF).
 - Users can add launcher-visible apps already installed on the host through a searchable in-app picker, without requesting broad package visibility.
 - Virtual app cards show app labels and icons, with Open and Stop actions.
+- Virtual app removal stops and uninstalls only the guest copy after explicit confirmation; the host-installed original remains untouched.
+- Installed-app selection uses a custom, near-full-screen searchable picker with consistent app-icon sizing and clearer empty states.
+- Best-effort Google services setup uses the pinned BlackBox `GmsCore.installGApps(0)` helper and Google components already present on the host device; no proprietary Google APKs are bundled.
 - Guest package enumeration, launch and stop are wired to Bcore.
 - Guest probe persists a UUID marker in its private files directory for isolation testing.
 - PIN lock and Android Keystore HMAC verification are retained.
@@ -41,7 +44,7 @@
 - [x] CI verifier expanded to inspect both host and guest APKs, assert the guest probe declares no permissions, validate both application IDs, and retain ARM64/ARMv7 runtime checks.
 - [ ] New CI run passes final merged-manifest permission allowlist, including the narrowly scoped notification permission.
 - [ ] ARM64 and ARMv7 native library checks pass in the same CI run.
-- [ ] Unit tests and Android lint pass on main.
+- [ ] Unit tests and Android lint pass on main after the latest app-removal, picker and Google-services changes.
 - [ ] Install host and guest probe on a physical Android device.
 - [ ] Compare normal-install and virtual-install UUID markers.
 - [ ] Verify marker persistence after guest relaunch, stop and device reboot.
