@@ -46,6 +46,8 @@ jobs:
       - name: Build Private Space and guest probe APKs
         run: |
           gradle --no-daemon \
+            -PversionCode=${{ github.run_number }} \
+            -PversionName=0.3.${{ github.run_number }} \
             :app:assembleDebug \
             :guest-probe:assembleDebug
 
