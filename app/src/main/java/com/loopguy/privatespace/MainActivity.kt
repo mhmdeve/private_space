@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,7 +29,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -55,6 +61,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.layout.ContentScale
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.content.ContextCompat
@@ -379,6 +387,7 @@ private fun VirtualSpaceScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var showInstalledApps by remember { mutableStateOf(false) }
     var appSearch by remember { mutableStateOf("") }
+    var appPendingRemoval by remember { mutableStateOf<VirtualAppItem?>(null) }
     val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportApk(uri)
     }
@@ -415,27 +424,51 @@ private fun VirtualSpaceScreen(
                 val filteredApps = hostApps
                     .filterNot { hostApp -> guests.any { it.packageName == hostApp.packageName } }
                     .filter { it.label.contains(appSearch, ignoreCase = true) || it.packageName.contains(appSearch, ignoreCase = true) }
-                AlertDialog(
-                    onDismissRequest = { showInstalledApps = false; appSearch = "" },
-                    title = { Text("Add an installed app") },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(value = appSearch, onValueChange = { appSearch = it }, label = { Text("Search apps") }, singleLine = true)
-                            if (filteredApps.isEmpty()) Text(if (hostApps.isEmpty()) "No launchable apps found. You can still choose an APK file." else "No matching apps.")
-                            else LazyColumn(modifier = Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                items(filteredApps, key = { it.packageName }) { app ->
-                                    androidx.compose.material3.ListItem(
-                                        headlineContent = { Text(app.label, maxLines = 1) },
-                                        supportingContent = { Text(app.packageName, maxLines = 1) },
-                                        leadingContent = { if (app.icon != null) Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.height(40.dp)) else androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null) },
-                                        trailingContent = { TextButton(onClick = { showInstalledApps = false; appSearch = ""; onImportInstalledApp(app.packageName) }) { Text("Add") } }
-                                    )
+                Dialog(onDismissRequest = { showInstalledApps = false; appSearch = "" }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    Surface(modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.84f), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
+                        Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Add apps", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                    Text("Choose an app already installed on this phone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                IconButton(onClick = { showInstalledApps = false; appSearch = "" }) { androidx.compose.material3.Icon(Icons.Rounded.Close, contentDescription = "Close") }
+                            }
+                            OutlinedTextField(value = appSearch, onValueChange = { appSearch = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Search installed apps") }, singleLine = true)
+                            Text("${filteredApps.size} apps available", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (filteredApps.isEmpty()) {
+                                Column(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                                    androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(42.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Text(if (hostApps.isEmpty()) "No launchable apps found" else "No apps match your search", style = MaterialTheme.typography.titleMedium)
+                                    Text("You can also import an APK file.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            } else {
+                                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(filteredApps, key = { it.packageName }) { app ->
+                                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                                            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                if (app.icon != null) Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+                                                else androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(40.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(app.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                                    Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                                }
+                                                Button(onClick = { showInstalledApps = false; appSearch = ""; onImportInstalledApp(app.packageName) }) { Text("Add") }
+                                            }
+                                        }
+                                    }
                                 }
                             }
+                            OutlinedButton(onClick = { showInstalledApps = false; appSearch = "" }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
                         }
-                    },
-                    confirmButton = { TextButton(onClick = { showInstalledApps = false; appSearch = "" }) { Text("Done") } }
-                )
+                    }
+                }
+            }
+            appPendingRemoval?.let { app ->
+                AlertDialog(onDismissRequest = { appPendingRemoval = null }, title = { Text("Remove ${app.label}?") },
+                    text = { Text("This removes the virtual copy and its data from Private Space. The original app on your phone is not affected.") },
+                    confirmButton = { TextButton(onClick = { appPendingRemoval = null; onRemoveApp(app.packageName) }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
+                    dismissButton = { TextButton(onClick = { appPendingRemoval = null }) { Text("Cancel") } })
             }
             when (selectedTab) {
                 0 -> {
@@ -479,7 +512,7 @@ private fun VirtualSpaceScreen(
                                             Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                         }
                                         Button(onClick = { onLaunch(app.packageName) }) { Text("Open") }
-                                        TextButton(onClick = { onStop(app.packageName) }) { Text("Stop") }
+                                        TextButton(onClick = { appPendingRemoval = app }) { androidx.compose.material3.Icon(Icons.Rounded.Delete, contentDescription = "Remove ${app.label}", tint = MaterialTheme.colorScheme.error) }
                                     }
                                 }
                             }
