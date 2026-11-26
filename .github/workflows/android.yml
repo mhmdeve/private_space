@@ -43,6 +43,27 @@ jobs:
         with:
           gradle-version: '9.6.0'
 
+      - name: Restore stable Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: private-space-debug-signing-v1
+
+      - name: Create stable debug signing key when needed
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore ~/.android/debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Private Space,C=US"
+          fi
+
       - name: Build Private Space and guest probe APKs
         run: |
           gradle --no-daemon \
