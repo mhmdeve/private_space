@@ -46,6 +46,7 @@ allowed = {
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
     "android.permission.USE_BIOMETRIC",
+    "android.permission.POST_NOTIFICATIONS",
 }
 host_found = permissions(host_permissions)
 unexpected = sorted(host_found - allowed)
