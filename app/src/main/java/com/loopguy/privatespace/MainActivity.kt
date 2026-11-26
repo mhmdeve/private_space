@@ -82,6 +82,7 @@ class MainActivity : FragmentActivity() {
     private var guests by mutableStateOf<List<VirtualAppItem>>(emptyList())
     private var hostApps by mutableStateOf<List<InstalledHostApp>>(emptyList())
     private var googleServicesAvailable by mutableStateOf(false)
+    private var googleServicesInstalled by mutableStateOf(false)
     private var runtimeMessage by mutableStateOf("Starting virtual runtime…")
     private var biometricEnabled by mutableStateOf(false)
     private var biometricAvailable by mutableStateOf(false)
@@ -106,6 +107,7 @@ class MainActivity : FragmentActivity() {
                         guests = guests,
                         hostApps = hostApps,
                         googleServicesAvailable = googleServicesAvailable,
+                        googleServicesInstalled = googleServicesInstalled,
                         runtimeMessage = runtimeMessage,
                         pinLockRepository = pinLockRepository,
                         biometricEnabled = biometricEnabled,
@@ -188,8 +190,10 @@ class MainActivity : FragmentActivity() {
                             ?: runCatching { info.loadIcon(packageManager).toBitmap(96, 96).asImageBitmap() }.getOrNull()
                         VirtualAppItem(info.packageName, label, icon)
                     }.sortedBy { it.label.lowercase() }
+                val hasGoogleServicesInGuest = runCatching { BlackBoxCore.get().isInstallGms(0) }.getOrDefault(false)
                 runOnUiThread {
                     guests = apps
+                    googleServicesInstalled = hasGoogleServicesInGuest
                     runtimeMessage = if (apps.isEmpty()) {
                         "Runtime ready. Import an APK to create your first virtual app."
                     } else {
@@ -231,9 +235,12 @@ class MainActivity : FragmentActivity() {
         runtimeMessage = "Adding installed app to Private Space…"
         worker.execute {
             try {
+                val wasInstalled = BlackBoxCore.get().isInstalled(packageName, 0)
                 val result = BlackBoxCore.get().installPackageAsUser(packageName, 0)
                 runOnUiThread {
-                    runtimeMessage = if (result.success) "Added $packageName to Private Space" else "Could not add app: ${result.msg}"
+                    runtimeMessage = if (result.success) {
+                        if (wasInstalled) "Updated $packageName in Private Space" else "Added $packageName to Private Space"
+                    } else "Could not add or update app: ${result.msg}"
                     refreshGuests()
                 }
             } catch (error: Throwable) {
@@ -272,10 +279,11 @@ class MainActivity : FragmentActivity() {
                 }
                 val result = GmsCore.installGApps(0)
                 runOnUiThread {
-                    runtimeMessage = if (result.success) {
-                        "Google components installed. Open Play Store and sign in; compatibility depends on the device and app."
+                    googleServicesInstalled = result.success && BlackBoxCore.get().isInstallGms(0)
+                    runtimeMessage = if (result.success && googleServicesInstalled) {
+                        "Google services are ready in Private Space. Open Play Store and try signing in."
                     } else {
-                        "Google services setup failed: ${result.msg}"
+                        "Google services setup failed or did not complete: ${result.msg}"
                     }
                     refreshGuests()
                 }
@@ -430,6 +438,7 @@ private fun VirtualSpaceScreen(
     guests: List<VirtualAppItem>,
     hostApps: List<InstalledHostApp>,
     googleServicesAvailable: Boolean,
+    googleServicesInstalled: Boolean,
     runtimeMessage: String,
     pinLockRepository: PinLockRepository,
     biometricEnabled: Boolean,
@@ -445,166 +454,149 @@ private fun VirtualSpaceScreen(
     onPinCreated: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    var showInstalledApps by remember { mutableStateOf(false) }
     var appSearch by remember { mutableStateOf("") }
     var appPendingRemoval by remember { mutableStateOf<VirtualAppItem?>(null) }
     val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportApk(uri)
     }
+    val filteredHostApps = remember(hostApps, appSearch) {
+        hostApps.filter {
+            it.label.contains(appSearch, ignoreCase = true) ||
+                it.packageName.contains(appSearch, ignoreCase = true)
+        }
+    }
 
     Scaffold(
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
+                NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
                     icon = { androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null) },
-                    label = { Text("Virtual apps") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
+                    label = { Text("My apps") })
+                NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                    icon = { androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null) },
+                    label = { Text("Installed") })
+                NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
                     icon = { androidx.compose.material3.Icon(Icons.Rounded.Fingerprint, contentDescription = null) },
-                    label = { Text("Security") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
+                    label = { Text("Security") })
+                NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
                     icon = { androidx.compose.material3.Icon(Icons.Rounded.Settings, contentDescription = null) },
-                    label = { Text("Settings") }
-                )
+                    label = { Text("Settings") })
             }
         }
     ) { insets ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(insets).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier.fillMaxSize().padding(insets).padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (showInstalledApps) {
-                val filteredApps = hostApps
-                    .filterNot { hostApp -> guests.any { it.packageName == hostApp.packageName } }
-                    .filter { it.label.contains(appSearch, ignoreCase = true) || it.packageName.contains(appSearch, ignoreCase = true) }
-                Dialog(onDismissRequest = { showInstalledApps = false; appSearch = "" }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                    Surface(modifier = Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.84f), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 6.dp) {
-                        Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Add apps", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                                    Text("Choose an app already installed on this phone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                IconButton(onClick = { showInstalledApps = false; appSearch = "" }) { androidx.compose.material3.Icon(Icons.Rounded.Close, contentDescription = "Close") }
-                            }
-                            OutlinedTextField(value = appSearch, onValueChange = { appSearch = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Search installed apps") }, singleLine = true)
-                            Text("${filteredApps.size} apps available", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (filteredApps.isEmpty()) {
-                                Column(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                                    androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(42.dp), tint = MaterialTheme.colorScheme.primary)
-                                    Text(if (hostApps.isEmpty()) "No launchable apps found" else "No apps match your search", style = MaterialTheme.typography.titleMedium)
-                                    Text("You can also import an APK file.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            } else {
-                                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(filteredApps, key = { it.packageName }) { app ->
-                                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                                            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                                if (app.icon != null) Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
-                                                else androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(40.dp))
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(app.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                                    Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                                                }
-                                                Button(onClick = { showInstalledApps = false; appSearch = ""; onImportInstalledApp(app.packageName) }) { Text("Add") }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            OutlinedButton(onClick = { showInstalledApps = false; appSearch = "" }, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
-                        }
-                    }
-                }
-            }
-            appPendingRemoval?.let { app ->
-                AlertDialog(onDismissRequest = { appPendingRemoval = null }, title = { Text("Remove ${app.label}?") },
-                    text = { Text("This removes the virtual copy and its data from Private Space. The original app on your phone is not affected.") },
-                    confirmButton = { TextButton(onClick = { appPendingRemoval = null; onRemoveApp(app.packageName) }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
-                    dismissButton = { TextButton(onClick = { appPendingRemoval = null }) { Text("Cancel") } })
-            }
             when (selectedTab) {
                 0 -> {
-                    Text("Private Space", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("Your apps run inside the virtual environment.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Private Space", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                            Text("Your virtual apps", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("\${guests.size}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(runtimeMessage, style = MaterialTheme.typography.bodyMedium)
-                            if (googleServicesAvailable) {
-                                OutlinedButton(onClick = onInstallGoogleServices, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Set up Google Play services")
-                                }
-                                Text(
-                                    "Uses Google components already installed on this phone. Google sign-in, Play Store and Play Integrity compatibility are not guaranteed for every app or device.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                Text(
-                                    "Google Play services were not detected on this phone. Play Store sign-in may not be available.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(runtimeMessage, style = MaterialTheme.typography.bodyMedium)
+                                Text("Apps added here are separate virtual copies.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { showInstalledApps = true }) { Text("Add installed app") }
-                                OutlinedButton(onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive")) }) { Text("Choose APK") }
-                            }
-                            TextButton(onClick = onRefresh) { Text("Refresh virtual apps") }
+                            TextButton(onClick = onRefresh) { Text("Refresh") }
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("Your private apps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text("${guests.size}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(onClick = { selectedTab = 1 }, modifier = Modifier.weight(1f)) { Text("Add installed app") }
+                        OutlinedButton(onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive")) }, modifier = Modifier.weight(1f)) { Text("Import APK") }
                     }
                     if (guests.isEmpty()) {
                         Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Text("Your Private Space is empty", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text("Add an app already on your phone or choose an APK file.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Button(onClick = { showInstalledApps = true }) { Text("Add your first app") }
+                                Text("Add an app from the Installed tab or import an APK.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Button(onClick = { selectedTab = 1 }) { Text("Browse installed apps") }
                             }
                         }
                     } else {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                             items(guests, key = { it.packageName }) { app ->
                                 Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        if (app.icon != null) Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.height(48.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
-                                        else androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.height(40.dp), tint = MaterialTheme.colorScheme.primary)
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (app.icon != null) Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+                                        else androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(42.dp), tint = MaterialTheme.colorScheme.primary)
                                         Column(Modifier.weight(1f)) {
                                             Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                             Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                         }
                                         Button(onClick = { onLaunch(app.packageName) }) { Text("Open") }
-                                        TextButton(onClick = { appPendingRemoval = app }) { androidx.compose.material3.Icon(Icons.Rounded.Delete, contentDescription = "Remove ${app.label}", tint = MaterialTheme.colorScheme.error) }
+                                        IconButton(onClick = { appPendingRemoval = app }) {
+                                            androidx.compose.material3.Icon(Icons.Rounded.Delete, contentDescription = "Remove \${app.label}", tint = MaterialTheme.colorScheme.error)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-                1 -> SecurityScreen(
+                1 -> {
+                    Text("Installed apps", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Add an app or update its virtual copy from the version installed on your phone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(value = appSearch, onValueChange = { appSearch = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Search installed apps") }, singleLine = true)
+                    Text("\${filteredHostApps.size} apps found", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (filteredHostApps.isEmpty()) {
+                        Column(modifier = Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(42.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text("No matching apps", style = MaterialTheme.typography.titleMedium)
+                        }
+                    } else {
+                        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(filteredHostApps, key = { it.packageName }) { app ->
+                                val isAdded = guests.any { it.packageName == app.packageName }
+                                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (app.icon != null) Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+                                        else androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(40.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(app.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                            Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                        }
+                                        Button(onClick = { onImportInstalledApp(app.packageName) }) { Text(if (isAdded) "Update" else "Add") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                2 -> SecurityScreen(
                     pinLockRepository = pinLockRepository,
                     biometricEnabled = biometricEnabled,
                     biometricAvailable = biometricAvailable,
                     onSetBiometric = onSetBiometric,
                     onPinCreated = onPinCreated
                 )
-                else -> SettingsScreen()
+                else -> SettingsScreen(
+                    googleServicesAvailable = googleServicesAvailable,
+                    googleServicesInstalled = googleServicesInstalled,
+                    onInstallGoogleServices = onInstallGoogleServices
+                )
             }
         }
+    }
+
+    appPendingRemoval?.let { app ->
+        AlertDialog(
+            onDismissRequest = { appPendingRemoval = null },
+            title = { Text("Remove \${app.label}?") },
+            text = { Text("This removes the virtual copy and its data from Private Space. The original app on your phone is not affected.") },
+            confirmButton = {
+                TextButton(onClick = { appPendingRemoval = null; onRemoveApp(app.packageName) }) {
+                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { appPendingRemoval = null }) { Text("Cancel") } }
+        )
     }
 }
 
@@ -754,18 +746,31 @@ private fun PinUnlockScreen(
 }
 
 @Composable
-private fun SettingsScreen() {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun SettingsScreen(
+    googleServicesAvailable: Boolean,
+    googleServicesInstalled: Boolean,
+    onInstallGoogleServices: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Google services", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                if (googleServicesInstalled) {
+                    Text("Google Play services are installed in Private Space.", color = MaterialTheme.colorScheme.primary)
+                } else if (googleServicesAvailable) {
+                    Text("Set up Google Play services using the components already installed on this phone.")
+                    Button(onClick = onInstallGoogleServices, modifier = Modifier.fillMaxWidth()) { Text("Set up Google Play services") }
+                } else {
+                    Text("Google Play services were not detected on this phone. Install or update them on Android first.")
+                }
+                Text("Google sign-in, Play Store downloads and Play Integrity remain device- and app-dependent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("Runtime", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text("Private Space uses the embedded BlackBox runtime to manage virtual app instances.")
-        Text(
-            "APK import is user initiated through Android's document picker. VPN mode and broad file access are disabled. Some apps may not be compatible with the runtime.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            "Virtual app isolation is provided by the runtime, not by a separate Android user or a full device-level sandbox.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text("APK import is user initiated through Android's document picker. VPN mode and broad file access are disabled. Some apps may not be compatible with the runtime.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Virtual app isolation is provided by the runtime, not by a separate Android user or a full device-level sandbox.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
