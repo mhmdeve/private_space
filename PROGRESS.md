@@ -21,6 +21,7 @@
 - PIN lock and Android Keystore HMAC verification are retained.
 - Optional strong-biometric unlock uses a per-operation Android Keystore HMAC CryptoObject.
 - BlackBox VPN mode is disabled; broad file access is not requested.
+- Android 13+ notification permission is declared and requested once because the embedded BlackBox runtime posts notifications; declining it does not block the app UI.
 - CI builds ARM64 and ARMv7 native libraries.
 - Work Profile / managed-profile implementation and UI have been removed from the current source tree.
 - The remote repository has one development branch: `main`.
@@ -38,7 +39,7 @@
 - [x] Production app and guest-probe modules compile in CI.
 - [x] Targeted manifest removal rule for legacy external storage permission committed.
 - [x] CI verifier expanded to inspect both host and guest APKs, assert the guest probe declares no permissions, validate both application IDs, and retain ARM64/ARMv7 runtime checks.
-- [ ] New CI run passes final merged-manifest permission allowlist.
+- [ ] New CI run passes final merged-manifest permission allowlist, including the narrowly scoped notification permission.
 - [ ] ARM64 and ARMv7 native library checks pass in the same CI run.
 - [ ] Unit tests and Android lint pass on main.
 - [ ] Install host and guest probe on a physical Android device.
@@ -50,6 +51,7 @@
 ## Security and platform constraints
 - Do not lower target SDK to accommodate upstream sample settings.
 - Do not add MANAGE_EXTERNAL_STORAGE or broad package visibility.
+- Keep POST_NOTIFICATIONS as the only additional permission for BlackBox runtime notifications; request it contextually and allow the app to continue if declined.
 - Do not enable BlackBox VPN mode.
 - APK installation must follow an explicit user-selected SAF URI.
 - Do not claim BlackBox is an OS-level user/profile or a full Linux sandbox.
