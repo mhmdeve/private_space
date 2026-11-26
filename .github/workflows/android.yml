@@ -49,9 +49,6 @@ jobs:
             :app:assembleDebug \
             :guest-probe:assembleDebug
 
-      - name: Verify app permissions and native ABIs
-        run: bash scripts/verify-virtual-runtime-apk.sh app/build/outputs/apk/debug/app-debug.apk guest-probe/build/outputs/apk/debug/guest-probe-debug.apk
-
       - name: Upload APK artifacts
         if: success()
         uses: actions/upload-artifact@v4
@@ -62,6 +59,9 @@ jobs:
             guest-probe/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Verify app permissions and native ABIs
+        run: bash scripts/verify-virtual-runtime-apk.sh app/build/outputs/apk/debug/app-debug.apk guest-probe/build/outputs/apk/debug/guest-probe-debug.apk
 
       - name: Run unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
