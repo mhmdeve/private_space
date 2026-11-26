@@ -35,6 +35,7 @@
 - [x] SDK 37 fingerprint compatibility patch is applied during checkout.
 - [x] Production app and guest-probe modules compile in CI.
 - [x] Targeted manifest removal rule for legacy external storage permission committed.
+- [x] CI verifier expanded to inspect both host and guest APKs, assert the guest probe declares no permissions, validate both application IDs, and retain ARM64/ARMv7 runtime checks.
 - [ ] New CI run passes final merged-manifest permission allowlist.
 - [ ] ARM64 and ARMv7 native library checks pass in the same CI run.
 - [ ] Unit tests and Android lint pass on main.
@@ -55,7 +56,7 @@
 - Retain explicit runtime status and fail closed if initialization fails.
 
 ## Next steps
-1. Confirm the targeted permission removal in the next CI run.
+1. Confirm host permission allowlist and guest-probe permission-free checks pass in CI.
 2. Obtain the successful CI APK artifacts.
 3. Install host and guest-probe APKs on physical hardware.
 4. Verify independent private markers and guest lifecycle, including reboot persistence.
