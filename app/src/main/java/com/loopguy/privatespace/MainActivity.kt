@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,18 +19,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +43,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -45,17 +52,23 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import top.niunaijun.blackbox.BlackBoxCore
 import java.util.concurrent.Executors
+
+data class VirtualAppItem(val packageName: String, val label: String, val icon: androidx.compose.ui.graphics.ImageBitmap?)
+data class InstalledHostApp(val packageName: String, val label: String, val icon: androidx.compose.ui.graphics.ImageBitmap?)
 
 class MainActivity : FragmentActivity() {
     private val pinLockRepository by lazy { PinLockRepository(this) }
     private val worker = Executors.newSingleThreadExecutor()
 
     private var isUnlocked by mutableStateOf(true)
-    private var guests by mutableStateOf<List<String>>(emptyList())
+    private var guests by mutableStateOf<List<VirtualAppItem>>(emptyList())
+    private var hostApps by mutableStateOf<List<InstalledHostApp>>(emptyList())
     private var runtimeMessage by mutableStateOf("Starting virtual runtime…")
     private var biometricEnabled by mutableStateOf(false)
     private var biometricAvailable by mutableStateOf(false)
@@ -71,11 +84,13 @@ class MainActivity : FragmentActivity() {
                 if (isUnlocked) {
                     VirtualSpaceScreen(
                         guests = guests,
+                        hostApps = hostApps,
                         runtimeMessage = runtimeMessage,
                         pinLockRepository = pinLockRepository,
                         biometricEnabled = biometricEnabled,
                         biometricAvailable = biometricAvailable,
                         onImportApk = ::importApk,
+                        onImportInstalledApp = ::importInstalledApp,
                         onRefresh = ::refreshGuests,
                         onLaunch = { runGuestAction(it, launch = true) },
                         onStop = { runGuestAction(it, launch = false) },
@@ -94,6 +109,7 @@ class MainActivity : FragmentActivity() {
             }
         }
         refreshGuests()
+        refreshHostApps()
     }
 
     override fun onResume() {
@@ -107,6 +123,7 @@ class MainActivity : FragmentActivity() {
             window.decorView.post { requestBiometricUnlock() }
         }
         refreshGuests()
+        refreshHostApps()
     }
 
     override fun onStop() {
@@ -126,24 +143,57 @@ class MainActivity : FragmentActivity() {
         runtimeMessage = "Refreshing virtual apps…"
         worker.execute {
             try {
-                val installed = BlackBoxCore.get().getInstalledPackages(0, 0)
-                val packages = installed.orEmpty()
-                    .mapNotNull { it?.packageName }
-                    .filter { it != packageName }
-                    .distinct()
-                    .sorted()
+                val installed = BlackBoxCore.get().getInstalledApplications(0, 0)
+                val apps = installed.orEmpty().filterNotNull()
+                    .filter { it.packageName != packageName }.distinctBy { it.packageName }
+                    .map { info ->
+                        val label = runCatching { info.loadLabel(packageManager).toString() }.getOrDefault(info.packageName).ifBlank { info.packageName }
+                        val icon = runCatching { info.loadIcon(packageManager).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+                        VirtualAppItem(info.packageName, label, icon)
+                    }.sortedBy { it.label.lowercase() }
                 runOnUiThread {
-                    guests = packages
-                    runtimeMessage = if (packages.isEmpty()) {
+                    guests = apps
+                    runtimeMessage = if (apps.isEmpty()) {
                         "Runtime ready. Import an APK to create your first virtual app."
                     } else {
-                        "Runtime ready · ${packages.size} virtual app(s)"
+                        "Runtime ready · ${apps.size} virtual app(s)"
                     }
                 }
             } catch (error: Throwable) {
                 runOnUiThread {
                     runtimeMessage = "Could not enumerate virtual apps: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
                 }
+            }
+        }
+    }
+
+    private fun refreshHostApps() {
+        worker.execute {
+            try {
+                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val apps = packageManager.queryIntentActivities(launcher, 0)
+                    .mapNotNull { it.activityInfo?.applicationInfo }.filter { it.packageName != packageName }
+                    .distinctBy { it.packageName }.map { info ->
+                        val label = runCatching { info.loadLabel(packageManager).toString() }.getOrDefault(info.packageName).ifBlank { info.packageName }
+                        val icon = runCatching { info.loadIcon(packageManager).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+                        InstalledHostApp(info.packageName, label, icon)
+                    }.sortedBy { it.label.lowercase() }
+                runOnUiThread { hostApps = apps }
+            } catch (_: Throwable) { runOnUiThread { hostApps = emptyList() } }
+        }
+    }
+
+    private fun importInstalledApp(packageName: String) {
+        runtimeMessage = "Adding installed app to Private Space…"
+        worker.execute {
+            try {
+                val result = BlackBoxCore.get().installPackageAsUser(packageName, 0)
+                runOnUiThread {
+                    runtimeMessage = if (result.success) "Added $packageName to Private Space" else "Could not add app: ${result.msg}"
+                    refreshGuests()
+                }
+            } catch (error: Throwable) {
+                runOnUiThread { runtimeMessage = "Import error: ${error.javaClass.simpleName}: ${error.message.orEmpty()}" }
             }
         }
     }
@@ -288,12 +338,14 @@ class MainActivity : FragmentActivity() {
 
 @Composable
 private fun VirtualSpaceScreen(
-    guests: List<String>,
+    guests: List<VirtualAppItem>,
+    hostApps: List<InstalledHostApp>,
     runtimeMessage: String,
     pinLockRepository: PinLockRepository,
     biometricEnabled: Boolean,
     biometricAvailable: Boolean,
     onImportApk: (Uri) -> Unit,
+    onImportInstalledApp: (String) -> Unit,
     onRefresh: () -> Unit,
     onLaunch: (String) -> Unit,
     onStop: (String) -> Unit,
@@ -301,6 +353,8 @@ private fun VirtualSpaceScreen(
     onPinCreated: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var showInstalledApps by remember { mutableStateOf(false) }
+    var appSearch by remember { mutableStateOf("") }
     val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportApk(uri)
     }
@@ -333,6 +387,30 @@ private fun VirtualSpaceScreen(
             modifier = Modifier.fillMaxSize().padding(insets).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (showInstalledApps) {
+                val filteredApps = hostApps.filter { it.label.contains(appSearch, ignoreCase = true) || it.packageName.contains(appSearch, ignoreCase = true) }
+                AlertDialog(
+                    onDismissRequest = { showInstalledApps = false; appSearch = "" },
+                    title = { Text("Add an installed app") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(value = appSearch, onValueChange = { appSearch = it }, label = { Text("Search apps") }, singleLine = true)
+                            if (filteredApps.isEmpty()) Text(if (hostApps.isEmpty()) "No launchable apps found. You can still choose an APK file." else "No matching apps.")
+                            else LazyColumn(modifier = Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                items(filteredApps, key = { it.packageName }) { app ->
+                                    androidx.compose.material3.ListItem(
+                                        headlineContent = { Text(app.label, maxLines = 1) },
+                                        supportingContent = { Text(app.packageName, maxLines = 1) },
+                                        leadingContent = { if (app.icon != null) Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.height(40.dp)) else androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null) },
+                                        trailingContent = { TextButton(onClick = { showInstalledApps = false; appSearch = ""; onImportInstalledApp(app.packageName) }) { Text("Add") } }
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showInstalledApps = false; appSearch = "" }) { Text("Done") } }
+                )
+            }
             when (selectedTab) {
                 0 -> {
                     Text("Private Space", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -341,30 +419,41 @@ private fun VirtualSpaceScreen(
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(runtimeMessage, style = MaterialTheme.typography.bodyMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = {
-                                    apkPicker.launch(arrayOf("application/vnd.android.package-archive"))
-                                }) { Text("Import APK") }
-                                Button(onClick = onRefresh) { Text("Refresh") }
+                                Button(onClick = { showInstalledApps = true }) { Text("Add installed app") }
+                                OutlinedButton(onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive")) }) { Text("Choose APK") }
                             }
+                            TextButton(onClick = onRefresh) { Text("Refresh virtual apps") }
                         }
                     }
-                    Text("Installed virtual apps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text("Your private apps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Text("${guests.size}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    }
                     if (guests.isEmpty()) {
-                        Text("No virtual apps installed yet. Choose an APK to get started.")
+                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Text("Your Private Space is empty", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text("Add an app already on your phone or choose an APK file.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Button(onClick = { showInstalledApps = true }) { Text("Add your first app") }
+                            }
+                        }
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            items(guests, key = { it }) { packageName ->
-                                Card {
-                                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                                        Text(packageName, fontWeight = FontWeight.SemiBold)
-                                        Spacer(Modifier.height(8.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Button(onClick = { onLaunch(packageName) }) { Text("Launch") }
-                                            Button(onClick = { onStop(packageName) }) { Text("Stop") }
+                            items(guests, key = { it.packageName }) { app ->
+                                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        if (app.icon != null) Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.height(48.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+                                        else androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.height(40.dp), tint = MaterialTheme.colorScheme.primary)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(app.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                            Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                         }
+                                        Button(onClick = { onLaunch(app.packageName) }) { Text("Open") }
+                                        TextButton(onClick = { onStop(app.packageName) }) { Text("Stop") }
                                     }
                                 }
                             }
