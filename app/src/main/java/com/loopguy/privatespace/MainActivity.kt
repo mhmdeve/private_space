@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -495,7 +497,7 @@ private fun VirtualSpaceScreen(
                             Text("Private Space", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                             Text("Your virtual apps", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text("\${guests.size}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("${guests.size}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                         Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -531,8 +533,9 @@ private fun VirtualSpaceScreen(
                                             Text(app.packageName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                         }
                                         Button(onClick = { onLaunch(app.packageName) }) { Text("Open") }
+                                        TextButton(onClick = { onStop(app.packageName) }) { Text("Stop") }
                                         IconButton(onClick = { appPendingRemoval = app }) {
-                                            androidx.compose.material3.Icon(Icons.Rounded.Delete, contentDescription = "Remove \${app.label}", tint = MaterialTheme.colorScheme.error)
+                                            androidx.compose.material3.Icon(Icons.Rounded.Delete, contentDescription = "Remove ${app.label}", tint = MaterialTheme.colorScheme.error)
                                         }
                                     }
                                 }
@@ -544,7 +547,7 @@ private fun VirtualSpaceScreen(
                     Text("Installed apps", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text("Add an app or update its virtual copy from the version installed on your phone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(value = appSearch, onValueChange = { appSearch = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Search installed apps") }, singleLine = true)
-                    Text("\${filteredHostApps.size} apps found", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${filteredHostApps.size} apps found", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (filteredHostApps.isEmpty()) {
                         Column(modifier = Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             androidx.compose.material3.Icon(Icons.Rounded.Apps, contentDescription = null, modifier = Modifier.size(42.dp), tint = MaterialTheme.colorScheme.primary)
@@ -588,7 +591,7 @@ private fun VirtualSpaceScreen(
     appPendingRemoval?.let { app ->
         AlertDialog(
             onDismissRequest = { appPendingRemoval = null },
-            title = { Text("Remove \${app.label}?") },
+            title = { Text("Remove ${app.label}?") },
             text = { Text("This removes the virtual copy and its data from Private Space. The original app on your phone is not affected.") },
             confirmButton = {
                 TextButton(onClick = { appPendingRemoval = null; onRemoveApp(app.packageName) }) {
@@ -615,7 +618,7 @@ private fun SecurityScreen(
     var configured by remember { mutableStateOf(pinLockRepository.isConfigured()) }
     var error by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Security", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
             if (configured) "PIN lock is enabled." else "Protect access to Private Space with a six-digit PIN."
@@ -751,26 +754,41 @@ private fun SettingsScreen(
     googleServicesInstalled: Boolean,
     onInstallGoogleServices: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Google services", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                if (googleServicesInstalled) {
-                    Text("Google Play services are installed in Private Space.", color = MaterialTheme.colorScheme.primary)
-                } else if (googleServicesAvailable) {
-                    Text("Set up Google Play services using the components already installed on this phone.")
-                    Button(onClick = onInstallGoogleServices, modifier = Modifier.fillMaxWidth()) { Text("Set up Google Play services") }
-                } else {
-                    Text("Google Play services were not detected on this phone. Install or update them on Android first.")
+        if (!googleServicesInstalled) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Google services", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    if (googleServicesAvailable) {
+                        Text("Set up Google Play services using the components already installed on this phone.")
+                        Button(onClick = onInstallGoogleServices, modifier = Modifier.fillMaxWidth()) {
+                            Text("Set up Google Play services")
+                        }
+                    } else {
+                        Text("Google Play services were not detected on this phone. Install or update them on Android first.")
+                    }
+                    Text(
+                        "Google sign-in, Play Store downloads and Play Integrity remain device- and app-dependent.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Text("Google sign-in, Play Store downloads and Play Integrity remain device- and app-dependent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Text("Runtime", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text("Private Space uses the embedded BlackBox runtime to manage virtual app instances.")
-        Text("APK import is user initiated through Android's document picker. VPN mode and broad file access are disabled. Some apps may not be compatible with the runtime.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Virtual app isolation is provided by the runtime, not by a separate Android user or a full device-level sandbox.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "APK import is user initiated through Android's document picker. VPN mode and broad file access are disabled. Some apps may not be compatible with the runtime.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            "Virtual app isolation is provided by the runtime, not by a separate Android user or a full device-level sandbox.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
