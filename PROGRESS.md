@@ -14,6 +14,8 @@
 ## Implemented
 - BlackBox bootstrap is integrated into the production `:app` module.
 - APK import uses Android Storage Access Framework (SAF).
+- Users can add launcher-visible apps already installed on the host through a searchable in-app picker, without requesting broad package visibility.
+- Virtual app cards show app labels and icons, with Open and Stop actions.
 - Guest package enumeration, launch and stop are wired to Bcore.
 - Guest probe persists a UUID marker in its private files directory for isolation testing.
 - PIN lock and Android Keystore HMAC verification are retained.
@@ -55,11 +57,14 @@
 - Do not test with personal, financial, messaging or other sensitive apps before the benign guest probe passes.
 - Retain explicit runtime status and fail closed if initialization fails.
 
+## Recent UX and build improvements
+- APK artifacts are uploaded immediately after successful APK assembly, before verification, unit tests and lint. A later CI failure will no longer hide APKs that were already built.
+- The installed-app picker shows launcher-visible apps with search, labels and icons.
+- Virtual app cards show readable names and icons, with explicit Open and Stop actions.
+
 ## Next steps
-1. Confirm host permission allowlist and guest-probe permission-free checks pass in CI.
-2. Obtain the successful CI APK artifacts.
-3. Install host and guest-probe APKs on physical hardware.
-4. Verify independent private markers and guest lifecycle, including reboot persistence.
-5. Complete native/security and licence review.
-6. Add split-APK import only after single-APK lifecycle and isolation are reliable.
-7. Improve launcher metadata and runtime diagnostics after core validation.
+1. Verify installed-app import and app-card rendering on a physical device.
+2. Confirm artifacts are retained when a later CI verification, test or lint step fails.
+3. Complete the guest-probe private-data and reboot-persistence tests.
+4. Complete native/security and licence review.
+5. Add split-APK import only after single-APK lifecycle and isolation are reliable.
