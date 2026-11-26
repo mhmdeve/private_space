@@ -1,7 +1,10 @@
 package com.loopguy.privatespace
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -77,6 +80,13 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val notificationPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (!granted) {
+                runtimeMessage = "Notifications are disabled. Private Space remains usable, but runtime notifications may be hidden."
+            }
+        }
         isUnlocked = !pinLockRepository.isConfigured()
         biometricEnabled = pinLockRepository.isBiometricEnabled()
         setContent {
@@ -110,6 +120,17 @@ class MainActivity : FragmentActivity() {
         }
         refreshGuests()
         refreshHostApps()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            val preferences = getSharedPreferences("private_space_permissions", MODE_PRIVATE)
+            if (!preferences.getBoolean("notification_permission_requested", false)) {
+                preferences.edit().putBoolean("notification_permission_requested", true).apply()
+                window.decorView.post {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
     }
 
     override fun onResume() {
