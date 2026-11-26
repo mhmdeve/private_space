@@ -147,8 +147,11 @@ class MainActivity : FragmentActivity() {
                 val apps = installed.orEmpty().filterNotNull()
                     .filter { it.packageName != packageName }.distinctBy { it.packageName }
                     .map { info ->
-                        val label = runCatching { info.loadLabel(packageManager).toString() }.getOrDefault(info.packageName).ifBlank { info.packageName }
-                        val icon = runCatching { info.loadIcon(packageManager).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+                        val hostApp = hostApps.firstOrNull { it.packageName == info.packageName }
+                        val label = hostApp?.label
+                            ?: runCatching { info.loadLabel(packageManager).toString() }.getOrDefault(info.packageName).ifBlank { info.packageName }
+                        val icon = hostApp?.icon
+                            ?: runCatching { info.loadIcon(packageManager).toBitmap(96, 96).asImageBitmap() }.getOrNull()
                         VirtualAppItem(info.packageName, label, icon)
                     }.sortedBy { it.label.lowercase() }
                 runOnUiThread {
@@ -388,7 +391,9 @@ private fun VirtualSpaceScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (showInstalledApps) {
-                val filteredApps = hostApps.filter { it.label.contains(appSearch, ignoreCase = true) || it.packageName.contains(appSearch, ignoreCase = true) }
+                val filteredApps = hostApps
+                    .filterNot { hostApp -> guests.any { it.packageName == hostApp.packageName } }
+                    .filter { it.label.contains(appSearch, ignoreCase = true) || it.packageName.contains(appSearch, ignoreCase = true) }
                 AlertDialog(
                     onDismissRequest = { showInstalledApps = false; appSearch = "" },
                     title = { Text("Add an installed app") },
