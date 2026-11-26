@@ -14,11 +14,15 @@
 ## Implemented
 - BlackBox bootstrap is integrated into the production `:app` module.
 - APK import uses Android Storage Access Framework (SAF).
-- Users can add launcher-visible apps already installed on the host through a searchable in-app picker, without requesting broad package visibility.
+- Users can add launcher-visible apps already installed on the host through a dedicated Installed tab, without requesting broad package visibility.
+- The Installed tab offers Add for new guests and Update for apps already present in Private Space, reinstalling the latest host-installed package version.
+- Navigation is separated into My apps, Installed, Security and Settings tabs; security and settings content scroll on smaller screens.
 - Virtual app cards show app labels and icons, with Open and Stop actions.
 - Virtual app removal stops and uninstalls only the guest copy after explicit confirmation; the host-installed original remains untouched.
 - Installed-app selection uses a custom, near-full-screen searchable picker with consistent app-icon sizing and clearer empty states.
-- Best-effort Google services setup uses the pinned BlackBox `GmsCore.installGApps(0)` helper and Google components already present on the host device; no proprietary Google APKs are bundled.
+- Best-effort Google services setup uses the pinned BlackBox `GmsCore.installGApps(0)` helper and Google components already present on the host device; no proprietary Google APKs are bundled. The setup section is hidden after guest Google Play services are detected.
+- CI assigns a monotonically increasing Android `versionCode` from the GitHub Actions run number and a run-specific `versionName`.
+- CI caches a stable Android debug keystore so APKs from subsequent CI runs retain the same signing identity and can update in place.
 - Guest package enumeration, launch and stop are wired to Bcore.
 - Guest probe persists a UUID marker in its private files directory for isolation testing.
 - PIN lock and Android Keystore HMAC verification are retained.
@@ -44,7 +48,8 @@
 - [x] CI verifier expanded to inspect both host and guest APKs, assert the guest probe declares no permissions, validate both application IDs, and retain ARM64/ARMv7 runtime checks.
 - [ ] New CI run passes final merged-manifest permission allowlist, including the narrowly scoped notification permission.
 - [ ] ARM64 and ARMv7 native library checks pass in the same CI run.
-- [ ] Unit tests and Android lint pass on main after the latest app-removal, picker and Google-services changes.
+- [ ] Unit tests and Android lint pass on main after the versioning, signing and navigation changes.
+- [ ] Confirm first stable-signing APK install and subsequent in-place APK upgrade on a physical device.
 - [ ] Install host and guest probe on a physical Android device.
 - [ ] Compare normal-install and virtual-install UUID markers.
 - [ ] Verify marker persistence after guest relaunch, stop and device reboot.
@@ -63,6 +68,9 @@
 - Retain explicit runtime status and fail closed if initialization fails.
 
 ## Recent UX and build improvements
+- The main navigation now separates virtual apps, host-installed apps, Security and Settings. Installed apps show Add or Update depending on whether a virtual copy already exists.
+- Google services setup is located in Settings and its setup card disappears after the runtime reports Google Play services installed.
+- CI APK version codes increase with each workflow run. The CI debug signing key is cached between runs to preserve APK update compatibility.
 - APK artifacts are uploaded immediately after successful APK assembly, before verification, unit tests and lint. A later CI failure will no longer hide APKs that were already built.
 - The installed-app picker shows launcher-visible apps with search, labels and icons.
 - Virtual app cards show readable names and icons, with explicit Open and Stop actions.
