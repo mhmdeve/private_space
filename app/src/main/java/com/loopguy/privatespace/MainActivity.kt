@@ -68,6 +68,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.core.GmsCore
 import java.util.concurrent.Executors
 
 data class VirtualAppItem(val packageName: String, val label: String, val icon: androidx.compose.ui.graphics.ImageBitmap?)
@@ -80,6 +81,7 @@ class MainActivity : FragmentActivity() {
     private var isUnlocked by mutableStateOf(true)
     private var guests by mutableStateOf<List<VirtualAppItem>>(emptyList())
     private var hostApps by mutableStateOf<List<InstalledHostApp>>(emptyList())
+    private var googleServicesAvailable by mutableStateOf(false)
     private var runtimeMessage by mutableStateOf("Starting virtual runtime…")
     private var biometricEnabled by mutableStateOf(false)
     private var biometricAvailable by mutableStateOf(false)
@@ -103,12 +105,15 @@ class MainActivity : FragmentActivity() {
                     VirtualSpaceScreen(
                         guests = guests,
                         hostApps = hostApps,
+                        googleServicesAvailable = googleServicesAvailable,
                         runtimeMessage = runtimeMessage,
                         pinLockRepository = pinLockRepository,
                         biometricEnabled = biometricEnabled,
                         biometricAvailable = biometricAvailable,
                         onImportApk = ::importApk,
                         onImportInstalledApp = ::importInstalledApp,
+                        onRemoveApp = ::removeVirtualApp,
+                        onInstallGoogleServices = ::installGoogleServices,
                         onRefresh = ::refreshGuests,
                         onLaunch = { runGuestAction(it, launch = true) },
                         onStop = { runGuestAction(it, launch = false) },
@@ -210,7 +215,14 @@ class MainActivity : FragmentActivity() {
                         val icon = runCatching { info.loadIcon(packageManager).toBitmap(96, 96).asImageBitmap() }.getOrNull()
                         InstalledHostApp(info.packageName, label, icon)
                     }.sortedBy { it.label.lowercase() }
-                runOnUiThread { hostApps = apps }
+                val hasGoogleServices = runCatching {
+                    packageManager.getApplicationInfo(GmsCore.GMS_PKG, 0)
+                    true
+                }.getOrDefault(false)
+                runOnUiThread {
+                    hostApps = apps
+                    googleServicesAvailable = hasGoogleServices
+                }
             } catch (_: Throwable) { runOnUiThread { hostApps = emptyList() } }
         }
     }
@@ -226,6 +238,51 @@ class MainActivity : FragmentActivity() {
                 }
             } catch (error: Throwable) {
                 runOnUiThread { runtimeMessage = "Import error: ${error.javaClass.simpleName}: ${error.message.orEmpty()}" }
+            }
+        }
+    }
+
+    private fun removeVirtualApp(packageName: String) {
+        runtimeMessage = "Removing $packageName from Private Space…"
+        worker.execute {
+            try {
+                BlackBoxCore.get().stopPackage(packageName, 0)
+                BlackBoxCore.get().uninstallPackageAsUser(packageName, 0)
+                runOnUiThread {
+                    runtimeMessage = "Removed $packageName from Private Space"
+                    refreshGuests()
+                }
+            } catch (error: Throwable) {
+                runOnUiThread {
+                    runtimeMessage = "Could not remove app: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+                }
+            }
+        }
+    }
+
+    private fun installGoogleServices() {
+        runtimeMessage = "Setting up Google Play services in Private Space…"
+        worker.execute {
+            try {
+                if (!googleServicesAvailable) {
+                    runOnUiThread {
+                        runtimeMessage = "Google Play services are not installed on the host device. Install or update them on Android first."
+                    }
+                    return@execute
+                }
+                val result = GmsCore.installGApps(0)
+                runOnUiThread {
+                    runtimeMessage = if (result.success) {
+                        "Google components installed. Open Play Store and sign in; compatibility depends on the device and app."
+                    } else {
+                        "Google services setup failed: ${result.msg}"
+                    }
+                    refreshGuests()
+                }
+            } catch (error: Throwable) {
+                runOnUiThread {
+                    runtimeMessage = "Google services setup error: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
+                }
             }
         }
     }
@@ -372,12 +429,15 @@ class MainActivity : FragmentActivity() {
 private fun VirtualSpaceScreen(
     guests: List<VirtualAppItem>,
     hostApps: List<InstalledHostApp>,
+    googleServicesAvailable: Boolean,
     runtimeMessage: String,
     pinLockRepository: PinLockRepository,
     biometricEnabled: Boolean,
     biometricAvailable: Boolean,
     onImportApk: (Uri) -> Unit,
     onImportInstalledApp: (String) -> Unit,
+    onRemoveApp: (String) -> Unit,
+    onInstallGoogleServices: () -> Unit,
     onRefresh: () -> Unit,
     onLaunch: (String) -> Unit,
     onStop: (String) -> Unit,
@@ -477,6 +537,22 @@ private fun VirtualSpaceScreen(
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(runtimeMessage, style = MaterialTheme.typography.bodyMedium)
+                            if (googleServicesAvailable) {
+                                OutlinedButton(onClick = onInstallGoogleServices, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Set up Google Play services")
+                                }
+                                Text(
+                                    "Uses Google components already installed on this phone. Google sign-in, Play Store and Play Integrity compatibility are not guaranteed for every app or device.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Text(
+                                    "Google Play services were not detected on this phone. Play Store sign-in may not be available.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { showInstalledApps = true }) { Text("Add installed app") }
                                 OutlinedButton(onClick = { apkPicker.launch(arrayOf("application/vnd.android.package-archive")) }) { Text("Choose APK") }
