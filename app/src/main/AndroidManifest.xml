@@ -19,6 +19,22 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <package android:name="com.google.android.gms" />
+        <package android:name="com.google.android.gsf" />
+        <package android:name="com.google.android.gsf.login" />
+        <package android:name="com.google.android.backuptransport" />
+        <package android:name="com.google.android.backup" />
+        <package android:name="com.google.android.configupdater" />
+        <package android:name="com.google.android.syncadapters.contacts" />
+        <package android:name="com.google.android.feedback" />
+        <package android:name="com.google.android.onetimeinitializer" />
+        <package android:name="com.google.android.partnersetup" />
+        <package android:name="com.google.android.setupwizard" />
+        <package android:name="com.google.android.syncadapters.calendar" />
+        <package android:name="com.android.vending" />
+        <package android:name="com.google.android.play.games" />
+        <package android:name="com.google.android.wearable.app" />
+        <package android:name="com.google.android.wearable.app.cn" />
     </queries>
 
     <application
