@@ -37,7 +37,7 @@ host_permissions, guest_permissions, host_badging, guest_badging = (
 )
 
 def permissions(text):
-    return set(re.findall(r"uses-permission(?:-sdk-\\w+)?: name='([^']+)'", text))
+    return set(re.findall(r"uses-permission(?:-sdk-\w+)?: name='([^']+)'", text))
 
 allowed = {
     "android.permission.INTERNET",
@@ -50,12 +50,12 @@ allowed = {
 host_found = permissions(host_permissions)
 unexpected = sorted(host_found - allowed)
 if unexpected:
-    print("Unexpected permissions in Private Space APK:", *unexpected, sep="\\n  ", file=sys.stderr)
+    print("Unexpected permissions in Private Space APK:", *unexpected, sep="\n  ", file=sys.stderr)
     raise SystemExit(1)
 
 guest_found = permissions(guest_permissions)
 if guest_found:
-    print("Guest probe must remain permission-free:", *sorted(guest_found), sep="\\n  ", file=sys.stderr)
+    print("Guest probe must remain permission-free:", *sorted(guest_found), sep="\n  ", file=sys.stderr)
     raise SystemExit(1)
 
 def package_name(text):
