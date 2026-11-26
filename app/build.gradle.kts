@@ -12,8 +12,8 @@ android {
         applicationId = "com.loopguy.privatespace"
         minSdk = 30
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.2.0"
+        versionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 2
+        versionName = providers.gradleProperty("versionName").orNull ?: "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
