@@ -83,6 +83,8 @@ class MainActivity : FragmentActivity() {
     private var hostApps by mutableStateOf<List<InstalledHostApp>>(emptyList())
     private var googleServicesAvailable by mutableStateOf(false)
     private var googleServicesInstalled by mutableStateOf(false)
+    private var googleServicesMissingOnHost by mutableStateOf<List<String>>(emptyList())
+    private var googleServicesMissingInGuest by mutableStateOf<List<String>>(emptyList())
     private var runtimeMessage by mutableStateOf("Starting virtual runtime…")
     private var biometricEnabled by mutableStateOf(false)
     private var biometricAvailable by mutableStateOf(false)
@@ -194,10 +196,14 @@ class MainActivity : FragmentActivity() {
                             ?: runCatching { info.loadIcon(packageManager).toBitmap(96, 96).asImageBitmap() }.getOrNull()
                         VirtualAppItem(info.packageName, label, icon)
                     }.sortedBy { it.label.lowercase() }
-                val hasGoogleServicesInGuest = runCatching { BlackBoxCore.get().isInstallGms(0) }.getOrDefault(false)
+                val requiredGooglePackages = listOf(GmsCore.GMS_PKG, GmsCore.GSF_PKG, GmsCore.VENDING_PKG)
+                val missingGooglePackages = requiredGooglePackages.filterNot { packageName ->
+                    runCatching { BlackBoxCore.get().isInstalled(packageName, 0) }.getOrDefault(false)
+                }
                 runOnUiThread {
                     guests = apps
-                    googleServicesInstalled = hasGoogleServicesInGuest
+                    googleServicesMissingInGuest = missingGooglePackages
+                    googleServicesInstalled = missingGooglePackages.isEmpty()
                     runtimeMessage = if (apps.isEmpty()) {
                         "Runtime ready. Import an APK to create your first virtual app."
                     } else {
@@ -253,13 +259,15 @@ class MainActivity : FragmentActivity() {
                         val icon = runCatching { info.loadIcon(packageManager).toBitmap(96, 96).asImageBitmap() }.getOrNull()
                         InstalledHostApp(info.packageName, label, icon)
                     }.sortedBy { it.label.lowercase() }
-                val hasGoogleServices = runCatching {
-                    packageManager.getApplicationInfo(GmsCore.GMS_PKG, 0)
-                    true
-                }.getOrDefault(false)
+                val requiredGooglePackages = listOf(GmsCore.GMS_PKG, GmsCore.GSF_PKG, GmsCore.VENDING_PKG)
+                val availableGooglePackages = requiredGooglePackages.filter { packageName ->
+                    runCatching { packageManager.getApplicationInfo(packageName, 0); true }.getOrDefault(false)
+                }
+                val missingGooglePackages = requiredGooglePackages.filterNot { it in availableGooglePackages }
                 runOnUiThread {
                     hostApps = apps
-                    googleServicesAvailable = hasGoogleServices
+                    googleServicesAvailable = GmsCore.GMS_PKG in availableGooglePackages
+                    googleServicesMissingOnHost = missingGooglePackages
                 }
             } catch (_: Throwable) { runOnUiThread { hostApps = emptyList() } }
         }
@@ -312,12 +320,17 @@ class MainActivity : FragmentActivity() {
                     return@execute
                 }
                 val result = GmsCore.installGApps(0)
+                val requiredGooglePackages = listOf(GmsCore.GMS_PKG, GmsCore.GSF_PKG, GmsCore.VENDING_PKG)
+                val missingInGuest = requiredGooglePackages.filterNot { packageName ->
+                    runCatching { BlackBoxCore.get().isInstalled(packageName, 0) }.getOrDefault(false)
+                }
                 runOnUiThread {
-                    googleServicesInstalled = result.success && BlackBoxCore.get().isInstallGms(0)
-                    runtimeMessage = if (result.success && googleServicesInstalled) {
-                        "Google services are ready in Private Space. Open Play Store and try signing in."
-                    } else {
-                        "Google services setup failed or did not complete: ${result.msg}"
+                    googleServicesMissingInGuest = missingInGuest
+                    googleServicesInstalled = result.success && missingInGuest.isEmpty()
+                    runtimeMessage = when {
+                        !result.success -> "Google services setup failed: ${result.msg}"
+                        missingInGuest.isEmpty() -> "Google Play services, Google Services Framework and Play Store are installed in Private Space."
+                        else -> "Google setup is incomplete. Missing in Private Space: ${missingInGuest.joinToString()}. Install these apps on the phone first, then retry."
                     }
                     refreshGuests()
                 }
@@ -415,8 +428,8 @@ class MainActivity : FragmentActivity() {
             biometricMessage = "Strong biometrics are unavailable. Use your app PIN."
             return
         }
-        val mac = pinLockRepository.createBiometricMac()
-        if (mac == null) {
+        val cipher = pinLockRepository.createBiometricCipher()
+        if (cipher == null) {
             pinLockRepository.disableBiometricAfterKeyFailure()
             biometricEnabled = false
             biometricMessage = "Biometric key is unavailable or invalidated. Unlock with your PIN."
@@ -428,9 +441,9 @@ class MainActivity : FragmentActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
-                    val authenticatedMac = result.cryptoObject?.mac
-                    if (authenticatedMac != null &&
-                        pinLockRepository.completeBiometricAuthentication(authenticatedMac)
+                    val authenticatedCipher = result.cryptoObject?.cipher
+                    if (authenticatedCipher != null &&
+                        pinLockRepository.completeBiometricAuthentication(authenticatedCipher)
                     ) {
                         biometricMessage = null
                         isUnlocked = true
@@ -458,7 +471,7 @@ class MainActivity : FragmentActivity() {
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             .setNegativeButtonText("Use PIN")
             .build()
-        prompt.authenticate(info, BiometricPrompt.CryptoObject(mac))
+        prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
     }
 
     override fun onDestroy() {
@@ -622,6 +635,8 @@ private fun VirtualSpaceScreen(
                 else -> SettingsScreen(
                     googleServicesAvailable = googleServicesAvailable,
                     googleServicesInstalled = googleServicesInstalled,
+                    googleServicesMissingOnHost = googleServicesMissingOnHost,
+                    googleServicesMissingInGuest = googleServicesMissingInGuest,
                     onInstallGoogleServices = onInstallGoogleServices
                 )
             }
@@ -827,6 +842,8 @@ private fun PinUnlockScreen(
 private fun SettingsScreen(
     googleServicesAvailable: Boolean,
     googleServicesInstalled: Boolean,
+    googleServicesMissingOnHost: List<String>,
+    googleServicesMissingInGuest: List<String>,
     onInstallGoogleServices: () -> Unit
 ) {
     Column(
@@ -839,12 +856,26 @@ private fun SettingsScreen(
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Google services", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     if (googleServicesAvailable) {
-                        Text("Set up Google Play services using the components already installed on this phone.")
+                        Text("Private Space copies the Google components that are already installed on this phone.")
+                        if (googleServicesMissingOnHost.isNotEmpty()) {
+                            Text(
+                                "Missing on this phone: ${googleServicesMissingOnHost.joinToString()}. Install these components on Android first; Private Space cannot download proprietary Google APKs itself.",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        if (googleServicesMissingInGuest.isNotEmpty()) {
+                            Text(
+                                "Missing in Private Space: ${googleServicesMissingInGuest.joinToString()}. Retry setup after installing the missing components on the phone.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                         Button(onClick = onInstallGoogleServices, modifier = Modifier.fillMaxWidth()) {
-                            Text("Set up Google Play services")
+                            Text("Set up / repair Google services")
                         }
                     } else {
-                        Text("Google Play services were not detected on this phone. Install or update them on Android first.")
+                        Text("Google Play services (com.google.android.gms) were not detected on this phone. Install or update Google Play services on Android first.")
                     }
                     Text(
                         "Google sign-in, Play Store downloads and Play Integrity remain device- and app-dependent.",
