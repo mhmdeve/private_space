@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -684,8 +685,14 @@ private fun SecurityScreen(
 
         if (configured) {
             Text(
-                if (biometricAvailable) "Strong biometric authentication is available."
+                if (biometricAvailable) "Strong biometric authentication is available on this device."
                 else "No enrolled strong biometric is available. PIN unlock remains available."
+            )
+            Text(
+                if (biometricEnabled) "Biometric verification is enabled for the next unlock."
+                else "Biometric verification is currently disabled.",
+                color = if (biometricEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
             )
             Button(
                 onClick = {
