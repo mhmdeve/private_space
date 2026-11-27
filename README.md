@@ -10,8 +10,8 @@ Private Space is an Android application that runs selected APKs inside an embedd
 - PIN and optional strong-biometric access protection use Android Keystore and BiometricPrompt.
 - Virtual app display names and icons can be customized locally without changing the original host-installed apps.
 
-## Production build
-CI produces one signed, non-debuggable production APK for the host application. The standalone guest-probe application has been removed from the project and is not built or distributed.
+## Production build and signing
+The production workflow builds one signed, non-debuggable APK for the host application. The standalone guest-probe application has been removed. The production workflow does not build a debug APK or run unit tests or Android Lint.
 
 Create the keystore once on a trusted machine (do not run this in CI):
 
@@ -41,11 +41,8 @@ CI uses JDK 21, Android SDK 37, Build Tools 37.0.0 and NDK 29.0.13846066. The Bl
 - Per-app name/icon overrides apply only to the Private Space catalogue; they do not modify the app package, its launcher icon, or the host installation.
 - Strong biometrics are optional and device-dependent. A six-digit PIN remains available as the fallback.
 
-## Quality checks
-Internal unit tests and Android lint remain developer/CI checks. They are not packaged into the production APK. Pull requests build a local debug validation APK but do not publish it as an artifact.
-
 ## Important limitations
 BlackBox uses process, Binder, class-loading and filesystem compatibility hooks. It is not an Android OS profile, a full virtual machine, or a guaranteed security boundary. App compatibility varies. VPN and broad file access are disabled. A successful build does not prove guest data isolation; physical-device validation and native/security review remain necessary.
 
 ## Distribution
-The signed production APK is uploaded as a GitHub Actions artifact for 30 days. This workflow does not publish to Google Play or create a public GitHub Release.
+When a production build on `main` succeeds, a separate **Publish Private Space APK** workflow automatically downloads that exact build artifact and creates a GitHub Release with the APK attached. The release is tagged using the build version (for example, `v1.0.234`). This publishes to GitHub Releases, not Google Play.
