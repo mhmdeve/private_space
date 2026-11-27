@@ -16,7 +16,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PrivateSpace"
-include(":app", ":guest-probe")
+include(":app")
 
 // BlackBox is fetched at a pinned upstream commit by the CI bootstrap script.
 val blackBoxRoot = file("third_party/Blacks-BlackBox")
