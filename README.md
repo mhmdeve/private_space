@@ -13,6 +13,19 @@ Private Space is an Android application that runs selected APKs inside an embedd
 ## Production build
 CI produces one signed, non-debuggable production APK for the host application. The standalone guest-probe application has been removed from the project and is not built or distributed.
 
+Create the keystore once on a trusted machine (do not run this in CI):
+
+```bash
+keytool -genkeypair -v \
+  -keystore private-space-release.jks \
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -alias private-space-release
+
+base64 -w 0 private-space-release.jks > private-space-release.base64
+```
+
+Open the repository's **Settings → Secrets and variables → Actions** and add the four secrets below. Use the alias and passwords chosen when creating the keystore. Keep both the keystore and its backup secure and offline.
+
 The release workflow requires these GitHub Actions repository secrets:
 
 - `ANDROID_KEYSTORE_BASE64`: base64-encoded Android release keystore.
