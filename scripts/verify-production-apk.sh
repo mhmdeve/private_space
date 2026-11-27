@@ -48,7 +48,10 @@ if package != "com.loopguy.privatespace":
 print("Production APK permission allowlist verified:")
 for permission in sorted(found):
     print("  " + permission)
+if "application-debuggable" in badging_text:
+    raise SystemExit("Production APK is marked debuggable")
 print("Production applicationId verified.")
+print("Production APK is not marked debuggable.")
 PY
 
 entries="$(unzip -Z1 "$apk")"
