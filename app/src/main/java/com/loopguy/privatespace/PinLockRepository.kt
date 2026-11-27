@@ -9,6 +9,7 @@ import android.util.Base64
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import java.security.MessageDigest
+import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.Mac
 import javax.crypto.SecretKey
@@ -78,19 +79,20 @@ internal class PinLockRepository(context: Context) {
     }
 
     @Synchronized
-    fun createBiometricMac(): Mac? {
+    fun createBiometricCipher(): Cipher? {
         return try {
             val key = loadBiometricKey() ?: return null
-            Mac.getInstance("HmacSHA256").apply { init(key) }
+            Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.ENCRYPT_MODE, key)
+            }
         } catch (_: Exception) {
             null
         }
     }
 
-    fun completeBiometricAuthentication(mac: Mac): Boolean = try {
+    fun completeBiometricAuthentication(cipher: Cipher): Boolean = try {
         val challenge = ByteArray(32).also(SecureRandom()::nextBytes)
-        mac.update(challenge)
-        mac.doFinal().size == 32
+        cipher.doFinal(challenge).isNotEmpty()
     } catch (_: Exception) {
         false
     }
@@ -109,15 +111,16 @@ internal class PinLockRepository(context: Context) {
     private fun loadOrCreateBiometricKey(): SecretKey {
         loadBiometricKey()?.let { return it }
         val generator = KeyGenerator.getInstance(
-            KeyProperties.KEY_ALGORITHM_HMAC_SHA256,
+            KeyProperties.KEY_ALGORITHM_AES,
             ANDROID_KEYSTORE
         )
         generator.init(
             KeyGenParameterSpec.Builder(
                 BIOMETRIC_KEY_ALIAS,
-                KeyProperties.PURPOSE_SIGN
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
             )
-                .setDigests(KeyProperties.DIGEST_SHA256)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setUserAuthenticationRequired(true)
                 .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
                 .setInvalidatedByBiometricEnrollment(true)
@@ -226,7 +229,7 @@ internal class PinLockRepository(context: Context) {
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "private_space_pin_hmac_v1"
-        private const val BIOMETRIC_KEY_ALIAS = "private_space_biometric_hmac_v1"
+        private const val BIOMETRIC_KEY_ALIAS = "private_space_biometric_aes_v2"
         private const val KEY_SALT = "pin_salt"
         private const val KEY_VERIFIER = "pin_verifier"
         private const val KEY_FAILURES = "failed_attempts"
