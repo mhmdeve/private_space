@@ -17,7 +17,8 @@
 - Users can add launcher-visible apps already installed on the host through a dedicated Installed tab, without requesting broad package visibility.
 - The Installed tab offers Add for new guests and Update for apps already present in Private Space, reinstalling the latest host-installed package version.
 - Navigation is separated into My apps, Installed, Security and Settings tabs; security and settings content scroll on smaller screens.
-- Virtual app cards show app labels and icons, with Open and Stop actions.
+- Virtual app cards show app labels and icons, with Open, Stop, Customize and Remove actions.
+- Users can assign a custom display name and image icon to each virtual app. Overrides are stored privately by the host app and affect only the Private Space catalogue; the original installed app and launcher identity are not modified.
 - Virtual app removal stops and uninstalls only the guest copy after explicit confirmation; the host-installed original remains untouched.
 - Installed-app selection uses a custom, near-full-screen searchable picker with consistent app-icon sizing and clearer empty states.
 - Best-effort Google services setup uses the pinned BlackBox `GmsCore.installGApps(0)` helper and Google components already present on the host device; no proprietary Google APKs are bundled. The setup section is hidden after guest Google Play services are detected.
@@ -26,7 +27,8 @@
 - Guest package enumeration, launch and stop are wired to Bcore.
 - Guest probe persists a UUID marker in its private files directory for isolation testing.
 - PIN lock and Android Keystore HMAC verification are retained.
-- Optional strong-biometric unlock uses a per-operation Android Keystore HMAC CryptoObject.
+- Optional strong-biometric unlock uses BiometricPrompt with BIOMETRIC_STRONG and a per-operation Android Keystore HMAC CryptoObject; the key requires biometric authentication for each operation and is invalidated when biometric enrollment changes.
+- Security UI reports whether strong biometrics are available and whether biometric unlock is enabled; PIN remains the recovery path.
 - BlackBox VPN mode is disabled; broad file access is not requested.
 - Android 13+ notification permission is declared and requested once because the embedded BlackBox runtime posts notifications; declining it does not block the app UI.
 - CI builds ARM64 and ARMv7 native libraries.
@@ -48,7 +50,9 @@
 - [x] CI verifier expanded to inspect both host and guest APKs, assert the guest probe declares no permissions, validate both application IDs, and retain ARM64/ARMv7 runtime checks.
 - [ ] New CI run passes final merged-manifest permission allowlist, including the narrowly scoped notification permission.
 - [ ] ARM64 and ARMv7 native library checks pass in the same CI run.
-- [ ] Unit tests and Android lint pass on main after the versioning, signing and navigation changes.
+- [ ] Unit tests and Android lint pass on main after the latest biometric and app-appearance changes.
+- [ ] Verify strong-biometric enable, successful unlock, failed scan, cancellation/PIN fallback and biometric-enrollment invalidation on a physical device.
+- [ ] Verify custom app name/icon persistence after app restart and guest refresh; confirm original host app identity is unchanged.
 - [ ] Confirm first stable-signing APK install and subsequent in-place APK upgrade on a physical device.
 - [ ] Install host and guest probe on a physical Android device.
 - [ ] Compare normal-install and virtual-install UUID markers.
@@ -73,7 +77,8 @@
 - CI APK version codes increase with each workflow run. The CI debug signing key is cached between runs to preserve APK update compatibility.
 - APK artifacts are uploaded immediately after successful APK assembly, before verification, unit tests and lint. A later CI failure will no longer hide APKs that were already built.
 - The installed-app picker shows launcher-visible apps with search, labels and icons.
-- Virtual app cards show readable names and icons, with explicit Open and Stop actions.
+- Virtual app cards show readable names and icons, with explicit Open, Stop, Customize and Remove actions. Custom names and image icons persist locally and are scoped to the Private Space UI.
+- Security shows biometric availability and enabled state; biometric unlock uses a strong-authenticated Keystore HMAC operation with PIN fallback.
 
 ## Next steps
 1. Verify installed-app import and app-card rendering on a physical device.
