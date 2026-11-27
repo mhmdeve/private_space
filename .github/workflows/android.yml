@@ -1,4 +1,4 @@
-name: Android CI
+name: Private Space Production Build
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: private-space-android-ci-${{ github.ref }}
+  group: private-space-production-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,54 +43,50 @@ jobs:
         with:
           gradle-version: '9.6.0'
 
-      - name: Restore stable Android debug signing key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: private-space-debug-signing-v1
-
-      - name: Create stable debug signing key when needed
+      - name: Prepare production signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          mkdir -p ~/.android
-          if [ ! -f ~/.android/debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore ~/.android/debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Private Space,C=US"
-          fi
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "Missing required GitHub Actions secret: $name" >&2
+              exit 1
+            fi
+          done
+          key_path="$RUNNER_TEMP/private-space-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key_path"
+          test -s "$key_path"
+          echo "ANDROID_KEYSTORE_PATH=$key_path" >> "$GITHUB_ENV"
 
-      - name: Build Private Space and guest probe APKs
+      - name: Build production APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/private-space-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           gradle --no-daemon \
             -PversionCode=${{ github.run_number }} \
-            -PversionName=0.3.${{ github.run_number }} \
-            :app:assembleDebug \
-            :guest-probe:assembleDebug
+            -PversionName=1.0.${{ github.run_number }} \
+            :app:assembleRelease
 
-      - name: Upload APK artifacts
-        if: success()
+      - name: Upload production APK
         uses: actions/upload-artifact@v4
         with:
-          name: private-space-virtualization-${{ github.sha }}
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            guest-probe/build/outputs/apk/debug/*.apk
+          name: private-space-production-${{ github.sha }}
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
-      - name: Verify app permissions and native ABIs
-        run: bash scripts/verify-virtual-runtime-apk.sh app/build/outputs/apk/debug/app-debug.apk guest-probe/build/outputs/apk/debug/guest-probe-debug.apk
+      - name: Verify production APK permissions and native ABIs
+        run: bash scripts/verify-production-apk.sh app/build/outputs/apk/release/app-release.apk
 
-      - name: Run unit tests
-        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Run internal unit tests
+        run: gradle --no-daemon :app:testReleaseUnitTest
 
       - name: Run Android lint
-        run: |
-          gradle --no-daemon \
-            :app:lintDebug \
-            :guest-probe:lintDebug
+        run: gradle --no-daemon :app:lintRelease
