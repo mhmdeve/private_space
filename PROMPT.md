@@ -22,5 +22,5 @@ Private Space is a single Android host application using the pinned BlackBox run
 1. Read `PROGRESS.md`.
 2. Inspect current CI and latest commit.
 3. Make focused changes directly on `main`.
-4. Build host and guest-probe APKs, inspect permissions/native ABIs, run unit tests and lint.
+4. Build the signed `:app:assembleRelease` APK, inspect merged permissions and native ABIs, then run internal unit tests and lint. Pull requests may build debug APKs for validation but must not upload them as artifacts.
 5. Update `PROGRESS.md` with exact commits and validation results.
