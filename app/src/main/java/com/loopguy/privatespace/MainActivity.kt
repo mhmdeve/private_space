@@ -118,6 +118,7 @@ class MainActivity : FragmentActivity() {
                         onLaunch = { runGuestAction(it, launch = true) },
                         onStop = { runGuestAction(it, launch = false) },
                         onSetBiometric = ::setBiometric,
+                        onCustomizeApp = ::saveAppAppearance,
                         onPinCreated = { isUnlocked = true }
                     )
                 } else {
@@ -182,9 +183,12 @@ class MainActivity : FragmentActivity() {
                     .filter { it.packageName != packageName }.distinctBy { it.packageName }
                     .map { info ->
                         val hostApp = hostApps.firstOrNull { it.packageName == info.packageName }
-                        val label = hostApp?.label
+                        val defaultLabel = hostApp?.label
                             ?: runCatching { info.loadLabel(packageManager).toString() }.getOrDefault(info.packageName).ifBlank { info.packageName }
-                        val icon = hostApp?.icon
+                        val appearance = getSharedPreferences("private_space_app_appearance", MODE_PRIVATE)
+                        val label = appearance.getString("label_${info.packageName}", null)?.takeIf { it.isNotBlank() } ?: defaultLabel
+                        val icon = loadCustomAppIcon(info.packageName)
+                            ?: hostApp?.icon
                             ?: runCatching { info.loadIcon(packageManager).toBitmap(96, 96).asImageBitmap() }.getOrNull()
                         VirtualAppItem(info.packageName, label, icon)
                     }.sortedBy { it.label.lowercase() }
@@ -202,6 +206,36 @@ class MainActivity : FragmentActivity() {
                 runOnUiThread {
                     runtimeMessage = "Could not enumerate virtual apps: ${error.javaClass.simpleName}: ${error.message.orEmpty()}"
                 }
+            }
+        }
+    }
+
+    private fun loadCustomAppIcon(packageName: String): androidx.compose.ui.graphics.ImageBitmap? {
+        val iconFile = java.io.File(filesDir, "app-appearance/${packageName.replace('.', '_')}.png")
+        return if (iconFile.isFile) runCatching { BitmapFactory.decodeFile(iconFile.absolutePath)?.asImageBitmap() }.getOrNull() else null
+    }
+
+    private fun saveAppAppearance(packageName: String, label: String, iconUri: Uri?) {
+        worker.execute {
+            try {
+                val appearance = getSharedPreferences("private_space_app_appearance", MODE_PRIVATE)
+                val editor = appearance.edit()
+                if (label.isBlank()) editor.remove("label_${packageName}")
+                else editor.putString("label_${packageName}", label.trim().take(40))
+                if (iconUri != null) {
+                    val bitmap = contentResolver.openInputStream(iconUri)?.use { BitmapFactory.decodeStream(it) }
+                        ?: throw IllegalArgumentException("The selected image could not be read")
+                    val directory = java.io.File(filesDir, "app-appearance").apply { mkdirs() }
+                    val iconFile = java.io.File(directory, "${packageName.replace('.', '_')}.png")
+                    java.io.FileOutputStream(iconFile).use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output) }
+                }
+                if (!editor.commit()) throw IllegalStateException("Could not save app appearance")
+                runOnUiThread {
+                    runtimeMessage = "Updated the Private Space name and icon for $packageName"
+                    refreshGuests()
+                }
+            } catch (error: Throwable) {
+                runOnUiThread { runtimeMessage = "Could not update app appearance: ${error.message.orEmpty()}" }
             }
         }
     }
@@ -449,11 +483,16 @@ private fun VirtualSpaceScreen(
     onLaunch: (String) -> Unit,
     onStop: (String) -> Unit,
     onSetBiometric: (String, Boolean) -> String?,
+    onCustomizeApp: (String, String, Uri?) -> Unit,
     onPinCreated: () -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var appSearch by remember { mutableStateOf("") }
     var appPendingRemoval by remember { mutableStateOf<VirtualAppItem?>(null) }
+    var appPendingCustomization by remember { mutableStateOf<VirtualAppItem?>(null) }
+    var customAppName by remember { mutableStateOf("") }
+    var customAppIconUri by remember { mutableStateOf<Uri?>(null) }
+    val appIconPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> customAppIconUri = uri }
     val apkPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportApk(uri)
     }
@@ -530,6 +569,9 @@ private fun VirtualSpaceScreen(
                                         }
                                         Button(onClick = { onLaunch(app.packageName) }) { Text("Open") }
                                         TextButton(onClick = { onStop(app.packageName) }) { Text("Stop") }
+                                        IconButton(onClick = { appPendingCustomization = app; customAppName = app.label; customAppIconUri = null }) {
+                                            androidx.compose.material3.Icon(Icons.Rounded.Edit, contentDescription = "Customize ${app.label}")
+                                        }
                                         IconButton(onClick = { appPendingRemoval = app }) {
                                             androidx.compose.material3.Icon(Icons.Rounded.Delete, contentDescription = "Remove ${app.label}", tint = MaterialTheme.colorScheme.error)
                                         }
@@ -582,6 +624,35 @@ private fun VirtualSpaceScreen(
                 )
             }
         }
+    }
+
+    appPendingCustomization?.let { app ->
+        AlertDialog(
+            onDismissRequest = { appPendingCustomization = null },
+            title = { Text("Customize ${app.label}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = customAppName,
+                        onValueChange = { customAppName = it.take(40) },
+                        label = { Text("Display name") },
+                        supportingText = { Text("Changes the name shown inside Private Space only.") },
+                        singleLine = true
+                    )
+                    OutlinedButton(onClick = { appIconPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (customAppIconUri == null) "Choose custom icon" else "Custom icon selected")
+                    }
+                    Text("The original app on your phone is not modified.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onCustomizeApp(app.packageName, customAppName, customAppIconUri)
+                    appPendingCustomization = null
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { appPendingCustomization = null }) { Text("Cancel") } }
+        )
     }
 
     appPendingRemoval?.let { app ->
