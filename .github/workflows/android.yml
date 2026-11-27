@@ -44,6 +44,7 @@ jobs:
           gradle-version: '9.6.0'
 
       - name: Prepare production signing key
+        if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -63,6 +64,7 @@ jobs:
           echo "ANDROID_KEYSTORE_PATH=$key_path" >> "$GITHUB_ENV"
 
       - name: Build production APK
+        if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/private-space-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -75,6 +77,7 @@ jobs:
             :app:assembleRelease
 
       - name: Upload production APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: private-space-production-${{ github.sha }}
@@ -83,10 +86,25 @@ jobs:
           retention-days: 30
 
       - name: Verify production APK permissions and native ABIs
+        if: github.event_name != 'pull_request'
         run: bash scripts/verify-production-apk.sh app/build/outputs/apk/release/app-release.apk
 
-      - name: Run internal unit tests
+      - name: Build pull-request validation APK
+        if: github.event_name == 'pull_request'
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Run internal unit tests (production build)
+        if: github.event_name != 'pull_request'
         run: gradle --no-daemon :app:testReleaseUnitTest
 
-      - name: Run Android lint
+      - name: Run internal unit tests (pull request)
+        if: github.event_name == 'pull_request'
+        run: gradle --no-daemon :app:testDebugUnitTest
+
+      - name: Run Android lint (production build)
+        if: github.event_name != 'pull_request'
         run: gradle --no-daemon :app:lintRelease
+
+      - name: Run Android lint (pull request)
+        if: github.event_name == 'pull_request'
+        run: gradle --no-daemon :app:lintDebug
