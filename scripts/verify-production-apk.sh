@@ -14,6 +14,16 @@ fi
 if [[ -z "$aapt" ]]; then aapt="$(command -v aapt || true)"; fi
 [[ -n "$aapt" ]] || { echo "aapt not found in Android SDK build-tools or PATH" >&2; exit 1; }
 
+apksigner=""
+if [[ -n "$sdk_root" ]]; then
+  for candidate in "$sdk_root"/build-tools/*/apksigner; do
+    if [[ -x "$candidate" ]]; then apksigner="$candidate"; fi
+  done
+fi
+if [[ -z "$apksigner" ]]; then apksigner="$(command -v apksigner || true)"; fi
+[[ -n "$apksigner" ]] || { echo "apksigner not found in Android SDK build-tools or PATH" >&2; exit 1; }
+"$apksigner" verify --verbose "$apk"
+
 permissions="$(mktemp)"
 badging="$(mktemp)"
 trap 'rm -f "$permissions" "$badging"' EXIT
