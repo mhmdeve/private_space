@@ -61,6 +61,7 @@ jobs:
           key_path="$RUNNER_TEMP/private-space-release.jks"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key_path"
           test -s "$key_path"
+          keytool -list -keystore "$key_path" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           echo "ANDROID_KEYSTORE_PATH=$key_path" >> "$GITHUB_ENV"
 
       - name: Build production APK
