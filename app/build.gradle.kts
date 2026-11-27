@@ -12,10 +12,27 @@ android {
         applicationId = "com.loopguy.privatespace"
         minSdk = 30
         targetSdk = 37
-        versionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 2
-        versionName = providers.gradleProperty("versionName").orNull ?: "0.3.0"
+        versionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 3
+        versionName = providers.gradleProperty("versionName").orNull ?: "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "missing-release-key.jks")
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD").orEmpty()
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS").orEmpty()
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD").orEmpty()
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isDebuggable = false
+            isMinifyEnabled = false
+        }
     }
 
     buildFeatures {
