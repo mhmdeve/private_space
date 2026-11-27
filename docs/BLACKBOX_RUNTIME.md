@@ -30,12 +30,8 @@ The upstream source pin is never advanced implicitly.
 - Guests requiring shared-storage access may fail; do not silently widen host permissions to work around compatibility.
 - Google Play services, Play Store, Google sign-in and Play Integrity are not guaranteed. Setup depends on the host device having compatible Google components; apps may still reject virtualized environments or fail certification/integrity checks.
 
-## Isolation test
-Install `:guest-probe` normally and import the same APK into Private Space. The probe stores a UUID in its private `filesDir`. Verify that:
-1. Normal and virtual markers differ.
-2. Each marker persists independently after relaunch.
-3. Stop/launch actions behave as expected.
-4. Both copies retain their own marker after reboot.
+## Production validation
+Physical-device acceptance must validate guest installation, launch, stop, removal, persistence and data boundaries using approved benign test applications. No dedicated probe APK is bundled or distributed with Private Space. Do not describe successful compilation as proof of isolation.
 
 ## Limitations
 BlackBox relies on JNI, filesystem redirection, Binder, DEX/class-loader and framework hooks. It is not an Android OS-level profile or a full virtual machine. Successful compilation and APK packaging do not establish a security guarantee. Physical-device tests and native/security review are mandatory.
